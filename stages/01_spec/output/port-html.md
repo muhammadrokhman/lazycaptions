@@ -15,7 +15,7 @@ Semua fitur "Shopee Post Asisten (Lite)" tersedia sebagai aplikasi Kotlin/Compos
 Efek kaca (blur), signing rilis, migrasi API key dari versi HTML.
 
 ## Kriteria selesai
-- [ ] CI lulus (lint, unit test, assembleDebug)
+- [x] CI lulus (lint, unit test, assembleDebug)
 - [ ] Fitur di atas jalan di perangkat
 
 ## Disetujui
