@@ -10,8 +10,6 @@ import com.emrobinso.lazycaptions.core.*
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.asStateFlow
 
 enum class Tab(val icon: String, val label: String, val title: String) {
     PRODUK("📦", "Produk", "Produk"), DATA("📝", "Data", "Data"), CHAT("💬", "Chat", "Chat"),
@@ -19,16 +17,17 @@ enum class Tab(val icon: String, val label: String, val title: String) {
 }
 
 class MainViewModel(app: Application) : AndroidViewModel(app) {
-    private val store = (app as App).store
-    private val _db = MutableStateFlow(store.load())
-    val db = _db.asStateFlow()
+    private val data = app as App
+    val db = data.db
 
     var tab by mutableStateOf(Tab.PRODUK)
         private set
     var dataView by mutableStateOf(0)
     var chatView by mutableStateOf(0)
     var postView by mutableStateOf(0)
-    var file by mutableStateOf("produk.md")
+    var file: String
+        get() = data.file
+        set(v) { data.file = v }
     var attached by mutableStateOf(emptySet<String>())
     var input by mutableStateOf("")
     var capProd by mutableStateOf("")
@@ -36,23 +35,20 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         private set
     var chatError by mutableStateOf<Pair<String, String>?>(null) // sid ke pesan
         private set
-    var saveFailed by mutableStateOf(false)
-        private set
+    val saveFailed get() = data.saveFailed
     var testResult by mutableStateOf("")
     var testing by mutableStateOf(false)
         private set
 
-    /** Naik saat isi berubah dari luar kolom teks (impor, pulihkan). */
-    var revision by mutableStateOf(0)
+    /** Naik saat isi berubah dari luar kolom teks (impor, pulihkan, bubble). */
+    var revision: Int
+        get() = data.revision
+        set(v) { data.revision = v }
 
-    fun update(f: (Db) -> Db) {
-        val next = f(_db.value)
-        _db.value = next
-        store.save(next) { saveFailed = true }
-    }
+    fun update(f: (Db) -> Db) = data.update(f)
 
     fun go(t: Tab) {
-        tab = if ((t == Tab.DATA || t == Tab.CHAT) && _db.value.current == null) Tab.PRODUK else t
+        tab = if ((t == Tab.DATA || t == Tab.CHAT) && db.value.current == null) Tab.PRODUK else t
     }
 
     fun openProduct(pid: String) {
@@ -64,7 +60,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun newSession() {
-        val p = _db.value.current ?: return
+        val p = db.value.current ?: return
         val empty = p.sessions.firstOrNull { it.chat.isEmpty() }
         val s = empty ?: Session(uid(), "Sesi ${p.sessions.size + 1}")
         update { d -> d.edit(p.id) { it.copy(sid = s.id, sessions = if (empty == null) listOf(s) + it.sessions else it.sessions) } }
@@ -72,11 +68,11 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         chatView = 0
     }
 
-    private fun config() = _db.value.let { it.cfgs[it.prov] ?: Config(PRESETS[it.prov]?.second.orEmpty()) }
+    private fun config() = db.value.let { it.cfgs[it.prov] ?: Config(PRESETS[it.prov]?.second.orEmpty()) }
 
     suspend fun send() {
         if (busy != null) return
-        val d = _db.value
+        val d = db.value
         val p = d.current ?: return
         val s = p.session
         val text = input.trim()
@@ -115,7 +111,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     suspend fun testConnection() {
-        val id = _db.value.prov
+        val id = db.value.prov
         val c = config()
         val start = System.currentTimeMillis()
         val ping = listOf("user" to "ping")
@@ -131,7 +127,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             }
             var msg = "✅ Terhubung (${System.currentTimeMillis() - start} ms)"
             if (id == "new") {
-                val old = _db.value.custom.firstOrNull { x -> _db.value.cfgs[x.id]?.let { it.base == c.base && it.model == c.model } == true }
+                val old = db.value.custom.firstOrNull { x -> db.value.cfgs[x.id]?.let { it.base == c.base && it.model == c.model } == true }
                 val x = old ?: CustomProvider(uid(), c.model)
                 update {
                     it.copy(

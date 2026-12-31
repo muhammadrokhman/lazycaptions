@@ -10,6 +10,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.emrobinso.lazycaptions.MainViewModel
 import com.emrobinso.lazycaptions.core.*
+import com.emrobinso.lazycaptions.feature.bubble.BubbleSettings
 
 @Composable
 fun SetelanScreen(vm: MainViewModel, db: Db) {
@@ -31,8 +32,9 @@ fun SetelanScreen(vm: MainViewModel, db: Db) {
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
             Text("Shopee Post Asisten (Lite)", style = MaterialTheme.typography.titleMedium)
-            Text("Versi 1.0", style = MaterialTheme.typography.bodySmall)
+            Text("Versi 1.1", style = MaterialTheme.typography.bodySmall)
         }
+        BubbleSettings()
         Text("Penyedia model")
         FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             PRESETS.forEach { (id, v) -> Chip(v.first, db.prov == id) { pick(id) } }
