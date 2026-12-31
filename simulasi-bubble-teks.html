@@ -1,0 +1,161 @@
+<!doctype html>
+<html lang="id"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Simulasi Bubble Teks</title>
+<style>
+:root{--bg:#f7f6fb;--card:#fff;--fg:#1b1b21;--mut:#60606c;--pri:#4b53c4;--on:#fff;--line:#d9d8e3;--sel:rgba(75,83,196,.2)}
+@media(prefers-color-scheme:dark){:root{--bg:#121318;--card:#1e1f26;--fg:#e6e4ec;--mut:#a6a5b1;--pri:#bdc2ff;--on:#1a2070;--line:#3a3b45;--sel:rgba(189,194,255,.25)}}
+*{box-sizing:border-box;margin:0;padding:0;font-family:system-ui,sans-serif}
+body{background:var(--bg);color:var(--fg);height:100vh;height:100dvh;overflow:hidden}
+#root{max-width:440px;margin:auto;height:100%;display:flex;flex-direction:column}
+header{display:flex;align-items:center;gap:8px;padding:calc(12px + env(safe-area-inset-top)) 16px 12px;font-size:20px;font-weight:600}
+main{flex:1;overflow:auto;padding:0 16px 96px}
+nav{display:flex;background:var(--card);padding-bottom:env(safe-area-inset-bottom)}
+nav button,.chips button{flex:1;background:none;border:0;color:var(--mut);min-height:56px;font-size:14px}
+nav button.a,.chips button.a{color:var(--pri);font-weight:700;border-bottom:3px solid var(--pri)}
+.card{background:var(--card);border-radius:16px;padding:16px;margin-bottom:12px}
+.row{display:flex;align-items:center;gap:12px}.row>div{flex:1}
+small{display:block;color:var(--mut);font-size:13px;line-height:1.4;margin-top:4px}
+.btn{min-height:48px;border-radius:24px;border:0;background:var(--pri);color:var(--on);padding:0 20px;font-size:15px;font-weight:600;width:100%;margin-top:12px}
+.btn.o{background:none;color:var(--pri);border:1px solid var(--line)}
+.sw{width:56px;height:48px;border:0;background:none;position:relative;flex:none}
+.sw:before{content:"";position:absolute;left:2px;top:8px;width:52px;height:32px;border-radius:16px;background:var(--line)}
+.sw:after{content:"";position:absolute;left:8px;top:14px;width:20px;height:20px;border-radius:50%;background:var(--mut);transition:.2s}
+.sw.a:before{background:var(--pri)}.sw.a:after{left:28px;background:var(--on)}
+.hide{display:none!important}
+#dlg,#menu{position:fixed;inset:0;background:rgba(0,0,0,.45);display:flex;align-items:flex-end;justify-content:center;z-index:30}
+.sheet{background:var(--card);width:100%;max-width:440px;border-radius:24px 24px 0 0;padding:20px 16px calc(16px + env(safe-area-inset-bottom));max-height:80vh;overflow:auto}
+#bubble{position:fixed;width:56px;height:56px;border-radius:50%;background:#FF9100;color:#263238;display:flex;align-items:center;justify-content:center;font-size:22px;font-weight:700;box-shadow:0 4px 14px rgba(0,0,0,.4);z-index:20;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+#ring{position:absolute;inset:-10px;width:76px;height:76px;transform:rotate(-90deg);pointer-events:none;opacity:0}
+#ring circle{fill:none;stroke-width:5}
+#tip{position:fixed;transform:translate(-50%,-100%);background:#263238;color:#fff;padding:8px 12px;border-radius:12px;font-size:13px;white-space:nowrap;z-index:22;pointer-events:none}
+#trash{position:fixed;left:50%;bottom:90px;transform:translateX(-50%);width:64px;height:64px;border-radius:50%;background:#b3261e;color:#fff;display:flex;align-items:center;justify-content:center;font-size:24px;z-index:19}
+#bar{position:fixed;left:8px;right:8px;bottom:calc(8px + env(safe-area-inset-bottom));max-width:424px;margin:auto;background:var(--card);border:1px solid var(--line);border-radius:20px;padding:12px;z-index:21}
+#bar .row .btn{margin-top:8px;padding:0 8px}
+[data-t]{padding:4px 6px;border-radius:8px;line-height:1.45}
+.pick [data-t].on{outline:2px solid var(--pri);background:var(--sel)}
+.pick [data-t]{outline:1px dashed var(--pri)}
+.msg{background:var(--card);margin:8px 40px 8px 0}.msg.me{margin:8px 0 8px 40px}
+input{width:100%;min-height:48px;border-radius:12px;border:1px solid var(--line);background:var(--card);color:var(--fg);padding:0 12px;margin:8px 0}
+#area{position:fixed;inset:0;z-index:18;touch-action:none;background:rgba(0,0,0,.2)}
+#box{position:fixed;border:2px solid var(--pri);background:var(--sel)}
+#snack{position:fixed;left:16px;right:16px;top:70px;max-width:408px;margin:auto;background:var(--fg);color:var(--bg);padding:12px 16px;border-radius:12px;z-index:40;font-size:14px}
+pre{white-space:pre-wrap;font-size:14px;line-height:1.5;margin:8px 0}
+</style></head><body>
+<div id="root"><header id="title"></header><div class="chips row hide" id="chips" style="gap:0"></div><main id="main"></main><nav id="nav"></nav></div>
+<div id="bubble" class="hide"><span id="ic">T</span><svg id="ring" viewBox="0 0 76 76"><circle cx="38" cy="38" r="33" stroke="#263238" style="stroke-width:8"/><circle id="arc" cx="38" cy="38" r="33" pathLength="100" stroke-dasharray="100" stroke-dashoffset="100"/></svg></div><div id="tip" class="hide"></div><div id="trash" class="hide">✕</div><div id="area" class="hide"><div id="box"></div></div>
+<div id="bar" class="hide"></div><div id="menu" class="hide"></div><div id="dlg" class="hide"></div><div id="snack" class="hide"></div>
+<script>
+/* logika murni */
+function merge(list,add){const out=list.slice();for(const t of add){const s=t.trim();if(s&&!out.includes(s))out.push(s)}return out}
+function hit(a,b){return a.left<b.right&&a.right>b.left&&a.top<b.bottom&&a.bottom>b.top}
+function mask(t){return /\b(otp|kode|pin)\b/i.test(t)?t.replace(/\b\d{4,8}\b/g,'••••••'):t}
+const T1=400,T2=1200;
+function stage(ms){return ms<T1?'tap':ms<T2?'pick':'area'}
+/* UI */
+if(typeof document!=='undefined'){
+const $=id=>document.getElementById(id);
+let perm=false,on=false,view='koneksi',demo='Chat',mode=null,found=[],saved=[],autoMask=true,snackT;
+const demos={
+Chat:[['msg','Rina: Besok rapat jam 9 ya, di ruang Melati.'],['msg me','Siap, saya bawa laporan penjualan.'],['msg','Rina: Sekalian cetak 5 rangkap.'],['msg','Bank: Kode OTP Anda 482913. Jangan berikan ke siapa pun.'],['msg me','Oke, sudah dicatat.'],['msg','Rina: Konsumsi sudah dipesan, 12 kotak.'],['msg me','Mantap, terima kasih.'],['msg','Dodi: Proyektor dipinjam sampai jam 11.']],
+Berita:['Kota Tambah Jalur Sepeda Sepanjang 12 Km','Pemerintah kota meresmikan jalur baru pada Senin pagi.','Jalur ini menghubungkan stasiun dengan kawasan kampus.','Warga menyambut baik, tetapi meminta penerangan tambahan.','Dinas terkait menargetkan lampu terpasang tiga bulan lagi.','Pedagang sekitar berharap area parkir ikut ditata.','Uji coba hari bebas kendaraan akan digelar tiap Minggu.','Evaluasi pertama dijadwalkan pada pertengahan tahun.'].map(t=>['card',t]),
+Toko:['Botol Minum 750 ml','Rp 85.000','Stok: 34','Tas Laptop 14 inci','Rp 210.000','Stok: 8','Lampu Meja LED','Rp 129.000','Stok: 17','Mouse Nirkabel','Rp 99.000','Stok: 52'].map(t=>['card',t])};
+function el(h){return h}
+function snack(m){$('snack').textContent=m;$('snack').classList.remove('hide');clearTimeout(snackT);snackT=setTimeout(()=>$('snack').classList.add('hide'),2500);navigator.vibrate&&navigator.vibrate(15)}
+function show(id,v){$(id).classList.toggle('hide',!v)}
+function render(){
+ const m=$('main'),inDemo=view==='demo';
+ $('title').textContent=inDemo?'Aplikasi lain: '+demo:view==='sys'?'Setelan › Aksesibilitas':'Ambil Teks';
+ show('nav',!inDemo&&view!=='sys');show('chips',inDemo);
+ $('nav').innerHTML=[['koneksi','Koneksi'],['hasil','Hasil ('+saved.length+')']].map(([k,n])=>`<button class="${view===k?'a':''}" data-go="${k}">${n}</button>`).join('');
+ $('chips').innerHTML=[...Object.keys(demos),'← Kembali'].map(n=>`<button class="${n===demo?'a':''}" data-demo="${n}">${n}</button>`).join('');
+ m.className=mode==='pick'?'pick':'';
+ if(view==='koneksi')m.innerHTML=`<div class="card row"><div><b>Izin Aksesibilitas</b><small>${perm?'Aktif. Aplikasi bisa membaca teks di layar.':'Belum aktif. Diperlukan untuk membaca teks aplikasi lain.'}</small></div><button class="sw ${perm?'a':''}" id="sw" role="switch" aria-checked="${perm}" aria-label="Izin aksesibilitas"></button></div>
+ ${perm?`<div class="card"><b>Bubble overlay</b><small>${on?'Menyala. Ketuk: menu. Tahan sebentar: Ketuk pilih. Tahan lebih lama: Kotak area. Seret ke ✕ untuk mematikan.':'Tombol melayang di atas aplikasi lain.'}</small><button class="btn ${on?'o':''}" id="tog">${on?'Matikan bubble':'Nyalakan bubble'}</button>${on?'<button class="btn" id="open">Coba di aplikasi lain</button>':''}</div>
+ <div class="card row"><div><b>Samarkan kode OTP/PIN</b><small>Kolom password selalu dilewati.</small></div><button class="sw ${autoMask?'a':''}" id="msk" role="switch" aria-checked="${autoMask}" aria-label="Samarkan OTP"></button></div>`:''}`;
+ else if(view==='sys')m.innerHTML=`<div class="card row"><div><b>Ambil Teks</b><small>Layanan terinstal</small></div><button class="sw ${perm?'a':''}" id="syssw" role="switch" aria-checked="${perm}" aria-label="Gunakan layanan"></button></div><button class="btn o" data-go="koneksi">← Kembali ke aplikasi</button>`;
+ else if(view==='hasil')m.innerHTML=saved.length?saved.map((s,i)=>`<div class="card"><small>${s.app} · ${s.items.length} teks</small><pre></pre><div class="row"><button class="btn o" data-copy="${i}">Salin</button><button class="btn o" data-del="${i}">Hapus</button></div></div>`).join(''):'<div class="card">Belum ada hasil.<small>Nyalakan bubble, lalu ambil teks dari aplikasi lain.</small></div>';
+ else m.innerHTML=demos[demo].map(([c,t])=>`<div class="${c}" data-t>${t}</div>`).join('')+(demo==='Chat'?'<input type="password" value="rahasia123" aria-label="password">':'');
+ if(view==='hasil')m.querySelectorAll('pre').forEach((p,i)=>p.textContent=saved[i].items.join('\n'));
+ show('bubble',on&&!mode&&view!=='sys');
+}
+function visible(rect){const r=$('main').getBoundingClientRect();const area={left:r.left,right:r.right,top:r.top,bottom:r.bottom-80};
+ return [...$('main').querySelectorAll('[data-t]')].filter(e=>{const b=e.getBoundingClientRect();return hit(b,area)&&(!rect||hit(b,rect))})}
+const clean=t=>autoMask?mask(t):t;
+function bar(){
+ const b=$('bar');show('bar',!!mode&&mode!=='area');
+ const info=mode==='scroll'?`Gulir layar. Terkumpul <b>${found.length}</b> teks.`:mode==='pick'?`Ketuk teks yang mau diambil. Terpilih <b>${found.length}</b>.`:`Ditemukan <b>${found.length}</b> teks.`;
+ b.innerHTML=info+(mode==='result'?'<pre style="max-height:30vh;overflow:auto"></pre>':'')+'<div class="row"><button class="btn o" id="cancel">Batal</button><button class="btn o" id="copy">Salin</button><button class="btn" id="save">Simpan</button></div>';
+ if(mode==='result')b.querySelector('pre').textContent=found.join('\n');
+}
+function start(k){
+ show('menu',false);if(view!=='demo'){view='demo'}
+ found=[];mode=k==='all'?'result':k;render();
+ if(k==='all')found=merge([],visible().map(e=>clean(e.textContent)));
+ if(k==='scroll')found=merge([],visible().map(e=>clean(e.textContent)));
+ if(k==='area'){show('area',true);$('box').style.cssText='display:none';snack('Seret untuk membuat kotak')}
+ bar();
+}
+function end(){mode=null;found=[];show('area',false);show('bar',false);render()}
+function copy(t){const done=()=>snack('Teks disalin');const fail=()=>snack('Penyalinan diblokir di pratinjau ini');
+ navigator.clipboard?navigator.clipboard.writeText(t).then(done,fail):fail()}
+function perms(v){
+ if(!v){perm=false;on=false;render();return snack('Izin dicabut, bubble dimatikan')}
+ show('dlg',true);$('dlg').innerHTML='<div class="sheet"><b>Izinkan “Ambil Teks” mengontrol perangkat?</b><small>Layanan ini dapat melihat isi layar, termasuk pesan dan data pribadi. Teks hanya diproses di perangkat ini.</small><button class="btn" id="allow">Izinkan</button><button class="btn o" id="deny">Tolak</button></div>';
+}
+document.addEventListener('click',e=>{
+ const t=e.target.closest('button,[data-t]');if(!t)return;const d=t.dataset;
+ if(t.hasAttribute('data-t')){if(mode!=='pick')return;t.classList.toggle('on');found=merge([],[...document.querySelectorAll('[data-t].on')].map(x=>clean(x.textContent)));return bar()}
+ if(d.go){view=d.go;render()}
+ else if(d.demo){if(d.demo==='← Kembali'){view='koneksi';end()}else{demo=d.demo;if(mode==='scroll'){render()}else end()}}
+ else if(t.id==='sw'){view='sys';render()}
+ else if(t.id==='syssw')perms(!perm);
+ else if(t.id==='allow'){perm=true;show('dlg',false);view='koneksi';render();snack('Izin aktif')}
+ else if(t.id==='deny')show('dlg',false);
+ else if(t.id==='tog'){on=!on;place();render()}
+ else if(t.id==='msk'){autoMask=!autoMask;render()}
+ else if(t.id==='open'){view='demo';render()}
+ else if(d.mode)start(d.mode);
+ else if(t.id==='close')show('menu',false);
+ else if(t.id==='cancel')end();
+ else if(t.id==='copy'){found.length?copy(found.join('\n')):snack('Belum ada teks')}
+ else if(t.id==='save'){if(!found.length)return snack('Belum ada teks');saved.unshift({app:demo,items:found});end();snack('Disimpan ke tab Hasil')}
+ else if(d.copy)copy(saved[d.copy].items.join('\n'));
+ else if(d.del){const i=+d.del,x=saved.splice(i,1)[0];render();$('dlg').innerHTML='<div class="sheet">Hasil dihapus.<button class="btn" id="undo">Urungkan</button><button class="btn o" id="deny">Tutup</button></div>';show('dlg',true);$('undo').onclick=ev=>{ev.stopPropagation();saved.splice(i,0,x);show('dlg',false);render()}}
+});
+$('main').addEventListener('scroll',()=>{if(mode==='scroll'){found=merge(found,visible().map(e=>clean(e.textContent)));bar()}});
+/* bubble */
+const bb=$('bubble');let drag=null;
+function put(x,y){bb.style.left=Math.max(4,Math.min(innerWidth-60,x))+'px';bb.style.top=Math.max(4,Math.min(innerHeight-60,y))+'px'}
+function edge(){return[Math.max(0,(innerWidth-440)/2),Math.min(innerWidth,(innerWidth+440)/2)]}
+function place(){put(edge()[1]-64,innerHeight*.55)}
+const look={tap:['T','#9E9E9E',''],pick:['☝','#40C4FF','Lepas: Ketuk pilih'],area:['▢','#FFFFFF','Lepas: Kotak area']};
+const buzz=p=>navigator.vibrate&&navigator.vibrate(p);
+function reset(){if(drag)cancelAnimationFrame(drag.raf);$('ring').style.opacity=0;$('ic').textContent='T';show('tip',false)}
+function tick(){if(!drag||drag.m||drag.c)return;const ms=performance.now()-drag.t0,st=stage(ms),[ic,col,txt]=look[st];
+ if(ms>150){$('ring').style.opacity=1;$('arc').style.stroke=col;$('arc').style.strokeDashoffset=100-Math.min(ms/T2,1)*100}
+ if(st!==drag.st){drag.st=st;if(st!=='tap'){$('ic').textContent=ic;buzz(st==='pick'?30:[30,60,30]);const r=bb.getBoundingClientRect();$('tip').textContent=txt;show('tip',true);const w=$('tip').offsetWidth/2;$('tip').style.left=Math.max(w+8,Math.min(innerWidth-w-8,r.left+28))+'px';$('tip').style.top=(r.top-18)+'px'}}
+ drag.raf=requestAnimationFrame(tick)}
+function openMenu(){setTimeout(()=>{show('menu',true);$('menu').innerHTML='<div class="sheet"><b>Ambil teks</b>'+[['all','Semua di layar','Langsung baca semua teks yang terlihat'],['pick','Ketuk pilih','Pilih blok teks satu per satu'],['area','Kotak area','Seret kotak di bagian tertentu'],['scroll','Sambil gulir','Kumpulkan otomatis, tanpa duplikat']].map(([k,n,s])=>`<button class="btn o" data-mode="${k}" style="height:auto;padding:8px 20px">${n}<small>${s}</small></button>`).join('')+'<button class="btn" id="close">Tutup</button></div>'},50)}
+bb.oncontextmenu=e=>e.preventDefault();
+bb.onpointerdown=e=>{bb.setPointerCapture(e.pointerId);const r=bb.getBoundingClientRect();drag={x:e.clientX,y:e.clientY,l:r.left,t:r.top,m:false,c:false,st:'tap',t0:performance.now()};tick()};
+bb.onpointermove=e=>{if(!drag||drag.c)return;const dx=e.clientX-drag.x,dy=e.clientY-drag.y,d=Math.hypot(dx,dy);
+ if(!drag.m){const held=stage(performance.now()-drag.t0)!=='tap';
+  if(held){if(d>48){drag.c=true;reset();$('ring').style.opacity=.3;snack('Dibatalkan')}return}
+  if(d>8){drag.m=true;reset();show('trash',true)}}
+ if(drag.m)put(drag.l+dx,drag.t+dy)};
+bb.onpointerup=()=>{if(!drag)return;const {m,c,t0}=drag,st=stage(performance.now()-t0);reset();drag=null;const over=m&&hit(bb.getBoundingClientRect(),$('trash').getBoundingClientRect());show('trash',false);
+ if(over){on=false;render();return snack('Bubble dimatikan')}
+ if(m){const r=bb.getBoundingClientRect(),[a,b]=edge();return put(r.left+28<(a+b)/2?a+8:b-64,r.top)}
+ if(c)return;
+ st==='tap'?openMenu():start(st)};
+bb.onpointercancel=()=>{reset();drag=null;show('trash',false)};
+/* area */
+const ar=$('area');let s=null;
+const rectOf=e=>({left:Math.min(s.x,e.clientX),top:Math.min(s.y,e.clientY),right:Math.max(s.x,e.clientX),bottom:Math.max(s.y,e.clientY)});
+ar.onpointerdown=e=>{ar.setPointerCapture(e.pointerId);s={x:e.clientX,y:e.clientY}};
+ar.onpointermove=e=>{if(!s)return;const r=rectOf(e);$('box').style.cssText=`left:${r.left}px;top:${r.top}px;width:${r.right-r.left}px;height:${r.bottom-r.top}px`};
+ar.onpointerup=e=>{if(!s)return;const r=rectOf(e);s=null;found=merge([],visible(r).map(x=>clean(x.textContent)));show('area',false);mode='result';bar()};
+render();
+}
+</script></body></html>
