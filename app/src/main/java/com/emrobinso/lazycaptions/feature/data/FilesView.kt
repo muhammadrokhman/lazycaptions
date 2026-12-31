@@ -30,14 +30,14 @@ fun FilesView(vm: MainViewModel, db: Db, p: Product) {
 
     /** Konfirmasi bila isi produk lain akan tertimpa versi global. */
     fun makeGlobal(name: String, value: String, done: () -> Unit) {
-        val apply = { vm.update { it.makeGlobal(name, value) }; vm.revision++; done() }
+        val apply: () -> Unit = { vm.update { it.makeGlobal(name, value) }; vm.revision++; done() }
         val lost = vm.db.value.products.any { x -> x.files[name]?.let { it.isNotBlank() && it != value } == true }
         if (lost) confirm.value = Confirm("Isi $name di produk lain berbeda dan akan diganti versi global. Lanjut?", apply) else apply()
     }
 
     val importer = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) runCatching { context.readText(uri) }.onFailure { notify("File tidak bisa dibaca.") }.onSuccess { s ->
-            val apply = { vm.update { it.setFile(p.id, file, s) }; vm.revision++ }
+            val apply: () -> Unit = { vm.update { it.setFile(p.id, file, s) }; vm.revision++ }
             if (content.isNotBlank()) confirm.value = Confirm("Ganti isi $file dengan file ini?", apply) else apply()
         }
     }
