@@ -12,7 +12,7 @@ import com.emrobinso.lazycaptions.core.*
 fun DataScreen(vm: MainViewModel, db: Db) {
     val p = db.current ?: return
     Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        Segmented(listOf("📦 Sub produk", "⭐ Prompt", "🔗 Link"), vm.dataView) { vm.dataView = it }
+        Segmented(listOf("Produk", "⭐ Prompt", "🔗 Link"), vm.dataView) { vm.dataView = it }
         when (vm.dataView) {
             0 -> FilesView(vm, db, p)
             1 -> PromptsView(vm, db, p)

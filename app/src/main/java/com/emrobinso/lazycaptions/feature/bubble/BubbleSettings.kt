@@ -1,0 +1,77 @@
+package com.emrobinso.lazycaptions.feature.bubble
+
+import android.content.Intent
+import android.net.Uri
+import android.provider.Settings
+import androidx.compose.foundation.layout.*
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.unit.dp
+import com.emrobinso.lazycaptions.App
+import com.emrobinso.lazycaptions.core.Confirm
+import com.emrobinso.lazycaptions.core.ConfirmHost
+
+@Composable
+fun BubbleSettings() {
+    val context = LocalContext.current
+    val app = context.applicationContext as App
+    val service = BubbleService.instance
+    var on by remember(service) { mutableStateOf(app.bubbleOn) }
+    var mask by remember { mutableStateOf(app.maskOtp) }
+    // Bubble bisa dimatikan dari luar layar ini (diseret ke ✕).
+    LaunchedEffect(BubbleService.offCount) { on = app.bubbleOn }
+    val confirm = remember { mutableStateOf<Confirm?>(null) }
+    val openAccessibility = { context.startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)) }
+
+    Card {
+        Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text("Ambil Teks", style = MaterialTheme.typography.titleSmall)
+            SwitchRow("Izin aksesibilitas", if (service != null) "Aktif" else "Belum aktif", service != null, true) {
+                if (service != null) {
+                    openAccessibility()
+                } else {
+                    confirm.value = Confirm(
+                        "Layanan \"Ambil Teks\" dapat melihat isi layar, termasuk pesan dan data pribadi. " +
+                            "Di layar berikutnya, pilih Ambil Teks lalu aktifkan.",
+                        openAccessibility,
+                    )
+                }
+            }
+            if (service == null) {
+                Text(
+                    "Tombol izin abu-abu (Android 13+)? Buka Info aplikasi, menu ⋮, lalu Izinkan setelan terbatas.",
+                    style = MaterialTheme.typography.bodySmall,
+                )
+                TextButton(onClick = {
+                    context.startActivity(
+                        Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:" + context.packageName)),
+                    )
+                }) { Text("Info aplikasi") }
+            }
+            SwitchRow("Bubble", "Ketuk: menu. Tahan: pilih atau kotak area.", on && service != null, service != null) {
+                on = it
+                app.bubbleOn = it
+                service?.refresh()
+            }
+            SwitchRow("Samarkan kode OTP/PIN", "Kolom password selalu dilewati.", mask, true) {
+                mask = it
+                app.maskOtp = it
+            }
+        }
+    }
+    ConfirmHost(confirm)
+}
+
+@Composable
+private fun SwitchRow(title: String, note: String, checked: Boolean, enabled: Boolean, onChange: (Boolean) -> Unit) {
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Column(Modifier.weight(1f)) {
+            Text(title)
+            Text(note, style = MaterialTheme.typography.bodySmall)
+        }
+        Switch(checked = checked, onCheckedChange = onChange, enabled = enabled)
+    }
+}
