@@ -7,6 +7,6 @@
 - Build memakai Gradle Kotlin DSL; semua versi di `gradle/libs.versions.toml`.
 - Gradle wrapper wajib di-commit.
 
-## Belum diputuskan
+## Identitas build
 
-`applicationId`, `minSdk`, `targetSdk`. Putuskan di spec pertama lalu catat di sini.
+`applicationId` = `com.emrobinso.lazycaptions`, `minSdk` 26, `targetSdk` 35.

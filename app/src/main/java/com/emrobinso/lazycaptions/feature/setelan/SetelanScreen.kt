@@ -1,0 +1,62 @@
+package com.emrobinso.lazycaptions.feature.setelan
+
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
+import com.emrobinso.lazycaptions.MainViewModel
+import com.emrobinso.lazycaptions.core.*
+
+@Composable
+fun SetelanScreen(vm: MainViewModel, db: Db) {
+    val confirm = remember { mutableStateOf<Confirm?>(null) }
+    val cfg = db.cfgs[db.prov] ?: Config(PRESETS[db.prov]?.second.orEmpty())
+    var base by remember(db.prov) { mutableStateOf(cfg.base) }
+    var model by remember(db.prov) { mutableStateOf(cfg.model) }
+    var key by remember(db.prov) { mutableStateOf(cfg.key) }
+
+    fun pick(id: String) {
+        vm.update { it.copy(prov = id) }
+        vm.testResult = ""
+    }
+    fun store() {
+        vm.update { it.copy(cfgs = it.cfgs + (it.prov to Config(base.trim(), model.trim(), key.trim()))) }
+        vm.testResult = ""
+    }
+
+    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
+            Text("Shopee Post Asisten (Lite)", style = MaterialTheme.typography.titleMedium)
+            Text("Versi 1.0", style = MaterialTheme.typography.bodySmall)
+        }
+        Text("Penyedia model")
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            PRESETS.forEach { (id, v) -> Chip(v.first, db.prov == id) { pick(id) } }
+            db.custom.forEach { c ->
+                Chip(c.name, db.prov == c.id) { pick(c.id) }
+                Chip("✕ ${c.name}") {
+                    confirm.value = Confirm("Hapus penyedia \"${c.name}\"?") {
+                        vm.update {
+                            it.copy(
+                                custom = it.custom - c, cfgs = it.cfgs - c.id,
+                                prov = if (it.prov == c.id) "or" else it.prov,
+                            )
+                        }
+                    }
+                }
+            }
+            Chip("＋ Custom", db.prov == "new") { pick("new") }
+        }
+        Field(base, "Base URL (https://.../v1)", { base = it; store() })
+        Field(model, "Nama model", { model = it; store() })
+        Field(key, "API key", { key = it; store() }, secret = true)
+        Text("API key disimpan di perangkat ini. Jangan dipakai di HP orang lain.", style = MaterialTheme.typography.bodySmall)
+        Button(onClick = { vm.launchTest() }, enabled = !vm.testing) { Text("Tes koneksi") }
+        Text(vm.testResult)
+    }
+    ConfirmHost(confirm)
+}
