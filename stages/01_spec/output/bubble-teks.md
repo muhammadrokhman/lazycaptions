@@ -17,7 +17,7 @@ Mengambil teks dari aplikasi lain dan menambahkannya ke file md produk aktif.
 OCR (teks di gambar/video), riwayat hasil, menggulir layar saat mode ketuk pilih.
 
 ## Kriteria selesai
-- [ ] CI lulus
+- [x] CI lulus
 - [ ] Perilaku di atas jalan di perangkat
 
 ## Disetujui
