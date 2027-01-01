@@ -1,5 +1,5 @@
 <resources>
     <string name="app_name">Shopee Post Asisten (Lite)</string>
-    <string name="bubble_name">Ambil Teks</string>
     <string name="bubble_desc">Membaca teks di layar, termasuk pesan dan data pribadi, hanya saat Anda memakai bubble. Teks disimpan di perangkat ini dan ikut terkirim ke penyedia model bila Anda melampirkannya di Chat.</string>
+    <string name="tile_name">Bubble teks</string>
 </resources>

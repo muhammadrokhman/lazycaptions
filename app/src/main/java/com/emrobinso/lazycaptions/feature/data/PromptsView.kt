@@ -9,6 +9,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.emrobinso.lazycaptions.MainViewModel
+import com.emrobinso.lazycaptions.R
 import com.emrobinso.lazycaptions.core.*
 
 @Composable
@@ -22,26 +23,26 @@ fun PromptsView(vm: MainViewModel, db: Db, p: Product) {
     LazyColumn(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         item {
             Column {
-                Button(onClick = { editing = Prompt("", "") }) { Text("＋ Tambah prompt") }
+                Button(onClick = { editing = Prompt("", "") }) { IconLabel(R.drawable.ic_add, "Tambah prompt") }
                 Text("Favorit ${list.count { it.fav }}/3. Prompt terkirim otomatis masuk ke sini.")
             }
         }
         items(list.sortedByDescending { it.fav }, key = { it.id }) { x ->
             Card {
                 Column(Modifier.fillMaxWidth().padding(10.dp)) {
-                    Text(x.icon + " " + promptName(x) + if (x.global) " 🌐" else "", style = MaterialTheme.typography.titleSmall)
+                    Text(x.icon + " " + promptName(x) + if (x.global) " · Global" else "", style = MaterialTheme.typography.titleSmall)
                     Text(x.text, maxLines = 2, overflow = TextOverflow.Ellipsis)
                     FlowRow {
                         TextButton(onClick = {
                             val next = replace(vm.db.value, x.copy(fav = !x.fav))
                             if (!x.fav && !next.favoritesFit()) notify("Favorit maksimal 3. Lepas satu dulu.") else vm.update { next }
-                        }) { Text(if (x.fav) "★" else "☆") }
-                        TextButton(onClick = { editing = x }) { Text("✏️ Ubah") }
+                        }) { IconLabel(if (x.fav) R.drawable.ic_star else R.drawable.ic_star_off, "Favorit") }
+                        TextButton(onClick = { editing = x }) { IconLabel(R.drawable.ic_edit, "Ubah") }
                         TextButton(onClick = {
                             confirm.value = Confirm("Hapus prompt ini" + if (x.global) " dari SEMUA produk?" else "?") {
                                 vm.update { d -> d.copy(prompts = d.prompts.filterNot { it.id == x.id }) }
                             }
-                        }) { Text("🗑️") }
+                        }) { IconLabel(R.drawable.ic_delete, "Hapus") }
                     }
                 }
             }
@@ -53,7 +54,7 @@ fun PromptsView(vm: MainViewModel, db: Db, p: Product) {
         var text by remember(x.id) { mutableStateOf(x.text) }
         var icon by remember(x.id) { mutableStateOf(x.icon) }
         var global by remember(x.id) { mutableStateOf(x.global) }
-        FormDialog(if (x.id.isEmpty()) "Prompt baru" else "Ubah prompt", { editing = null }, {
+        FullForm(if (x.id.isEmpty()) "Prompt baru" else "Ubah prompt", { editing = null }, {
             val t = text.trim()
             if (t.isNotEmpty()) {
                 editing = null
@@ -78,7 +79,7 @@ fun PromptsView(vm: MainViewModel, db: Db, p: Product) {
             Field(name, "Identitas (${camel(text).ifEmpty { "otomatis dari 4 kata pertama" }})", { name = it })
             Field(text, "Isi prompt", { text = it }, lines = 4)
             IconRow(icon) { icon = it }
-            CheckRow("🌐 Global (dipakai semua produk)", global) { global = it }
+            CheckRow("Global (dipakai semua produk)", global) { global = it }
         }
     }
     ConfirmHost(confirm)

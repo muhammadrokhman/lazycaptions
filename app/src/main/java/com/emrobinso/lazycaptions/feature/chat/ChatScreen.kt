@@ -6,12 +6,15 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.dp
+import com.emrobinso.lazycaptions.R
 import com.emrobinso.lazycaptions.MainViewModel
 import com.emrobinso.lazycaptions.core.*
 import com.emrobinso.lazycaptions.feature.posting.CaptionDialog
@@ -20,7 +23,7 @@ import com.emrobinso.lazycaptions.feature.posting.CaptionDialog
 fun ChatScreen(vm: MainViewModel, db: Db) {
     val p = db.current ?: return
     Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        Segmented(listOf("💬 Chat", "🗂️ Sesi"), vm.chatView) { vm.chatView = it }
+        Segmented(listOf("Chat", "Sesi"), vm.chatView, listOf(R.drawable.ic_chat, R.drawable.ic_sesi)) { vm.chatView = it }
         if (vm.chatView == 0) Talk(vm, db, p) else Sessions(vm, p)
     }
 }
@@ -34,7 +37,7 @@ private fun ColumnScope.Talk(vm: MainViewModel, db: Db, p: Product) {
     LaunchedEffect(s.id, s.chat.size) { if (s.chat.isNotEmpty()) state.scrollToItem(s.chat.lastIndex, Int.MAX_VALUE / 2) }
 
     LazyColumn(Modifier.weight(1f).fillMaxWidth(), state = state, verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        if (s.chat.isEmpty()) item { Text("Pilih lampiran, lalu tulis permintaan. Prompt favorit muncul sebagai tombol.") }
+        if (s.chat.isEmpty()) item { Text("Pilih lampiran lewat tombol klip, lalu tulis permintaan. Prompt favorit muncul sebagai tombol.") }
         items(s.chat) { m -> Bubble(vm, db, p, m) { viewing = it } }
         if (waiting) item { Text("Mengetik...") }
         vm.chatError?.takeIf { it.first == s.id }?.let { e ->
@@ -42,26 +45,39 @@ private fun ColumnScope.Talk(vm: MainViewModel, db: Db, p: Product) {
         }
     }
     val favs = db.visiblePrompts(p.id).filter { it.fav }
-        .ifEmpty { listOf(Prompt("default", "Buatkan 3 caption dengan sudut berbeda.", icon = "⚡")) }
+        .ifEmpty { listOf(Prompt("default", "Buatkan 3 caption dengan sudut berbeda.")) }
     ChipStrip { favs.forEach { x -> Chip(x.icon + " " + promptName(x)) { vm.input = x.text } } }
     val files = db.filesOf(p)
     val names = files.keys.filter { it != "format.md" }
-    val every = names.all { it in vm.attached }
-    ChipStrip {
-        Chip("📎 Semua", every) { vm.attached = if (every) emptySet() else names.toSet() }
-        names.forEach { f ->
-            Chip(db.iconOf(f) + " " + f, f in vm.attached) { vm.attached = if (f in vm.attached) vm.attached - f else vm.attached + f }
+    var picking by remember { mutableStateOf(false) }
+    val chosen = vm.attached.count { it in names }
+    if (chosen > 0) Text("Lampiran: " + names.filter { it in vm.attached }.joinToString(), style = MaterialTheme.typography.bodySmall, maxLines = 1)
+    Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+        IconButton(onClick = { picking = true }) {
+            BadgedBox(badge = { if (chosen > 0) Badge { Text("$chosen") } }) {
+                Icon(painterResource(R.drawable.ic_attach), "Lampiran")
+            }
         }
-    }
-    Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         OutlinedTextField(
             value = vm.input, onValueChange = { vm.input = it },
             placeholder = { Text("Tulis pesan...") }, maxLines = 4, modifier = Modifier.weight(1f),
         )
-        Button(onClick = { vm.launchSend() }, enabled = vm.busy == null) { Text("Kirim") }
+        IconButton(onClick = { vm.launchSend() }, enabled = vm.busy == null) { Icon(painterResource(R.drawable.ic_send), "Kirim") }
+    }
+    if (picking) {
+        val every = names.isNotEmpty() && names.all { it in vm.attached }
+        ModalBottomSheet(onDismissRequest = { picking = false }) {
+            Column(Modifier.verticalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 8.dp)) {
+                Text("Lampiran", style = MaterialTheme.typography.titleMedium)
+                CheckRow("Semua", every) { vm.attached = if (every) emptySet() else names.toSet() }
+                names.forEach { f ->
+                    CheckRow(db.iconOf(f) + " " + f, f in vm.attached) { on -> vm.attached = if (on) vm.attached + f else vm.attached - f }
+                }
+            }
+        }
     }
     Row(verticalAlignment = Alignment.CenterVertically) {
-        TextButton(onClick = vm::newSession) { Text("＋ Sesi baru") }
+        TextButton(onClick = vm::newSession) { IconLabel(R.drawable.ic_add, "Sesi baru") }
         // taksiran kasar: 4 karakter = 1 token
         val tokens = s.chat.takeLast(9).sumOf { apiContent(it).length } / 4
         Text("${s.name} · riwayat ±$tokens token", style = MaterialTheme.typography.bodySmall, maxLines = 1)
@@ -87,7 +103,7 @@ private fun Bubble(vm: MainViewModel, db: Db, p: Product, m: Message, onView: (C
     ) {
         Column(Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             SelectionContainer { Text(parsed?.rest ?: m.text) }
-            if (m.files.isNotEmpty()) Text("📎 " + m.files.joinToString { it.name }, style = MaterialTheme.typography.bodySmall)
+            if (m.files.isNotEmpty()) Text("Lampiran: " + m.files.joinToString { it.name }, style = MaterialTheme.typography.bodySmall)
             captions.forEach { c ->
                 val saved = db.findCaption(p.id, c.text)
                 HorizontalDivider()
@@ -96,7 +112,10 @@ private fun Bubble(vm: MainViewModel, db: Db, p: Product, m: Message, onView: (C
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     CopyButton { c.text }
                     Button(onClick = { vm.update { it.addCaption(p, c, m.model) } }, enabled = saved == null) {
-                        Text(if (saved != null) "✓ Tersimpan" else "＋ Tambahkan ke Caption")
+                        IconLabel(
+                            if (saved != null) R.drawable.ic_check else R.drawable.ic_add,
+                            if (saved != null) "Tersimpan" else "Tambahkan ke Caption",
+                        )
                     }
                     if (saved != null) TextButton(onClick = { onView(saved) }) { Text("Lihat") }
                 }
@@ -108,7 +127,7 @@ private fun Bubble(vm: MainViewModel, db: Db, p: Product, m: Message, onView: (C
 @Composable
 private fun Sessions(vm: MainViewModel, p: Product) {
     val confirm = remember { mutableStateOf<Confirm?>(null) }
-    Button(onClick = vm::newSession) { Text("＋ Sesi baru") }
+    Button(onClick = vm::newSession) { IconLabel(R.drawable.ic_add, "Sesi baru") }
     LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         items(p.sessions, key = { it.id }) { s ->
             Card(onClick = {
@@ -126,7 +145,7 @@ private fun Sessions(vm: MainViewModel, p: Product) {
                                 }
                             }
                         }
-                    }) { Text("🗑️") }
+                    }) { IconLabel(R.drawable.ic_delete, "Hapus") }
                 }
             }
         }

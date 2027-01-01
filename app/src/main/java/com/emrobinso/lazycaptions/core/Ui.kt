@@ -13,6 +13,10 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
+import com.emrobinso.lazycaptions.R
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.VisualTransformation
@@ -33,7 +37,64 @@ fun CopyButton(label: String = "Salin", text: () -> String) {
         val clip = context.getSystemService(ClipboardManager::class.java)
         clip.setPrimaryClip(ClipData.newPlainText("caption", text()))
         done = true
-    }) { Text(if (done) "Tersalin" else label) }
+    }) { IconLabel(if (done) R.drawable.ic_check else R.drawable.ic_copy, if (done) "Tersalin" else label) }
+}
+
+/** Isi tombol: ikon Material diikuti label. */
+@Composable
+fun IconLabel(icon: Int, label: String) {
+    Icon(painterResource(icon), null, Modifier.size(18.dp))
+    Spacer(Modifier.width(6.dp))
+    Text(label)
+}
+
+class MenuAction(val icon: Int, val label: String, val action: () -> Unit)
+
+@Composable
+fun OverflowMenu(actions: List<MenuAction>) {
+    var open by remember { mutableStateOf(false) }
+    Box {
+        IconButton(onClick = { open = true }) { Icon(painterResource(R.drawable.ic_more), "Menu") }
+        DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
+            actions.forEach { a ->
+                DropdownMenuItem(
+                    text = { Text(a.label) },
+                    leadingIcon = { Icon(painterResource(a.icon), null) },
+                    onClick = { open = false; a.action() },
+                )
+            }
+        }
+    }
+}
+
+/** Form panjang selayar penuh: tutup di kiri, simpan di kanan. */
+@Composable
+fun FullForm(
+    title: String,
+    onDismiss: () -> Unit,
+    onConfirm: () -> Unit,
+    confirm: String = "Simpan",
+    content: @Composable ColumnScope.() -> Unit,
+) {
+    Dialog(
+        onDismissRequest = onDismiss,
+        properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false),
+    ) {
+        Surface(Modifier.fillMaxSize()) {
+            Column(Modifier.fillMaxSize().safeDrawingPadding()) {
+                Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                    IconButton(onClick = onDismiss) { Icon(painterResource(R.drawable.ic_close), "Batal") }
+                    Text(title, Modifier.weight(1f), style = MaterialTheme.typography.titleMedium, maxLines = 1)
+                    Button(onClick = onConfirm, modifier = Modifier.padding(end = 8.dp)) { Text(confirm) }
+                }
+                Column(
+                    Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).padding(12.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                    content = content,
+                )
+            }
+        }
+    }
 }
 
 @Composable
@@ -46,10 +107,13 @@ fun Counter(text: String) {
 }
 
 @Composable
-fun Segmented(labels: List<String>, selected: Int, onSelect: (Int) -> Unit) {
+fun Segmented(labels: List<String>, selected: Int, icons: List<Int> = emptyList(), onSelect: (Int) -> Unit) {
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
         labels.forEachIndexed { i, l ->
-            FilterChip(selected = i == selected, onClick = { onSelect(i) }, label = { Text(l, maxLines = 1) }, modifier = Modifier.weight(1f))
+            FilterChip(
+                selected = i == selected, onClick = { onSelect(i) }, label = { Text(l, maxLines = 1) }, modifier = Modifier.weight(1f),
+                leadingIcon = icons.getOrNull(i)?.let { res -> { Icon(painterResource(res), null, Modifier.size(18.dp)) } },
+            )
         }
     }
 }

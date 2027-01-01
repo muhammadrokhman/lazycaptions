@@ -18,7 +18,7 @@ fun MixDialog(vm: MainViewModel, db: Db, pid: String, mix: Mix?, shop: String, o
     var message by remember { mutableStateOf("") }
     val shown = all.filter { (shops.isEmpty() || it.shop in shops) && (variants.isEmpty() || it.varian in variants) }
 
-    FormDialog("Racik link · ${picked.size}/6", onDismiss, {
+    FullForm("Racik link · ${picked.size}/6", onDismiss, {
         if (picked.isEmpty()) {
             message = "Pilih minimal 1 link."
         } else {
@@ -27,7 +27,7 @@ fun MixDialog(vm: MainViewModel, db: Db, pid: String, mix: Mix?, shop: String, o
             vm.update { d -> d.copy(mixes = if (mix == null) listOf(n) + d.mixes else d.mixes.map { if (it.id == n.id) n else it }) }
             onSaved()
         }
-    }, confirm = "Simpan racikan") {
+    }) {
         Field(name, "Nama racikan (otomatis bila kosong)", { name = it })
         Text("Toko")
         FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -55,7 +55,7 @@ fun MixDialog(vm: MainViewModel, db: Db, pid: String, mix: Mix?, shop: String, o
                 }
             }, modifier = Modifier.fillMaxWidth()) {
                 Column(Modifier.fillMaxWidth()) {
-                    Text((if (k < 0) "＋ " else "${k + 1}. ") + l.shop + if (l.varian.isEmpty()) "" else " · ${l.varian}")
+                    Text((if (k < 0) "+ " else "${k + 1}. ") + l.shop + if (l.varian.isEmpty()) "" else " · ${l.varian}")
                     Text(l.url, style = MaterialTheme.typography.bodySmall)
                 }
             }

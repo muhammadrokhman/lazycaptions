@@ -25,7 +25,7 @@ fun CaptionDialog(vm: MainViewModel, c: Caption, onClose: () -> Unit) {
         }, confirm = "Hapus")
         return
     }
-    FormDialog(c.pname, onClose, {
+    FullForm(c.pname, onClose, {
         val posted = when {
             status != "posting" -> null
             c.status != "posting" -> System.currentTimeMillis()
@@ -46,7 +46,7 @@ fun CaptionDialog(vm: MainViewModel, c: Caption, onClose: () -> Unit) {
         }
         Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             CopyButton { text }
-            TextButton(onClick = { deleting = true }) { Text("Hapus") }
+            TextButton(onClick = { deleting = true }) { IconLabel(com.emrobinso.lazycaptions.R.drawable.ic_delete, "Hapus") }
         }
     }
 }

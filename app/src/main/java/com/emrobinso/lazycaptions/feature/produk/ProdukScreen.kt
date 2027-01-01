@@ -13,7 +13,6 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Image
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
@@ -25,7 +24,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.emrobinso.lazycaptions.R
 import com.emrobinso.lazycaptions.MainViewModel
 import com.emrobinso.lazycaptions.core.*
 import java.io.ByteArrayOutputStream
@@ -117,24 +118,23 @@ fun ProdukScreen(vm: MainViewModel, db: Db) {
         }
     }
 
-    @Composable
-    fun Actions(p: Product) {
-        FlowRow {
-            TextButton(onClick = {
-                imgFor = p.id
-                pickImage.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
-            }) { Text("🖼️") }
-            if (p.img != null) TextButton(onClick = {
+    fun actions(p: Product) = listOfNotNull(
+        MenuAction(R.drawable.ic_image, if (p.img == null) "Tambah gambar" else "Ganti gambar") {
+            imgFor = p.id
+            pickImage.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
+        },
+        p.img?.let {
+            MenuAction(R.drawable.ic_block, "Hapus gambar") {
                 confirm.value = Confirm("Hapus gambar \"${p.name}\"?") { vm.update { d -> d.edit(p.id) { it.copy(img = null) } } }
-            }) { Text("🚫") }
-            TextButton(onClick = { nameFor = p.id; name = p.name }) { Text("✏️") }
-            TextButton(onClick = {
-                confirm.value = Confirm("Hapus \"${p.name}\" beserta data, chat, prompt lokal, caption, dan linknya?") {
-                    vm.update { it.deleteProduct(p.id) }
-                }
-            }) { Text("🗑️") }
-        }
-    }
+            }
+        },
+        MenuAction(R.drawable.ic_edit, "Ubah nama") { nameFor = p.id; name = p.name },
+        MenuAction(R.drawable.ic_delete, "Hapus produk") {
+            confirm.value = Confirm("Hapus \"${p.name}\" beserta data, chat, prompt lokal, caption, dan linknya?") {
+                vm.update { it.deleteProduct(p.id) }
+            }
+        },
+    )
 
     LazyVerticalGrid(
         columns = GridCells.Fixed(if (db.grid) 2 else 1),
@@ -144,38 +144,36 @@ fun ProdukScreen(vm: MainViewModel, db: Db) {
     ) {
         item(span = { GridItemSpan(maxLineSpan) }) {
             Column {
-                Segmented(listOf("☰ List", "▦ Grid"), if (db.grid) 1 else 0) { i -> vm.update { it.copy(grid = i == 1) } }
-                Button(onClick = { nameFor = ""; name = "" }) { Text("+ Tambah produk") }
+                Segmented(listOf("List", "Grid"), if (db.grid) 1 else 0, listOf(R.drawable.ic_list, R.drawable.ic_grid)) { i ->
+                    vm.update { it.copy(grid = i == 1) }
+                }
+                Button(onClick = { nameFor = ""; name = "" }) { IconLabel(R.drawable.ic_add, "Tambah produk") }
                 if (db.products.isEmpty()) Text("Belum ada produk. Tambah dulu untuk membuka Data dan Chat.")
             }
         }
         items(db.products, key = { it.id }) { p ->
             val img = p.img
-            if (db.grid && img != null) {
-                Card { DataUrlImage(img, p.name, Modifier.fillMaxWidth().aspectRatio(1f).clickable { vm.openProduct(p.id) }) }
-            } else {
-                Card(onClick = { vm.openProduct(p.id) }) {
-                    if (db.grid) {
-                        Column(Modifier.fillMaxWidth().padding(8.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                            Text((if (p.id == db.active) "● " else "") + p.name, Modifier.heightIn(min = 64.dp))
-                            Actions(p)
-                        }
-                    } else {
-                        Column(Modifier.fillMaxWidth().padding(8.dp)) {
-                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                if (img != null) DataUrlImage(img, p.name, Modifier.padding(end = 8.dp).size(44.dp))
-                                Text((if (p.id == db.active) "● " else "") + p.name)
-                            }
-                            Actions(p)
-                        }
+            val title = (if (p.id == db.active) "● " else "") + p.name
+            Card(onClick = { vm.openProduct(p.id) }) {
+                if (db.grid) {
+                    if (img != null) DataUrlImage(img, p.name, Modifier.fillMaxWidth().aspectRatio(1f))
+                    Row(Modifier.fillMaxWidth().padding(start = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Text(title, Modifier.weight(1f), maxLines = 2, overflow = TextOverflow.Ellipsis)
+                        OverflowMenu(actions(p))
+                    }
+                } else {
+                    Row(Modifier.fillMaxWidth().padding(start = 10.dp, top = 4.dp, bottom = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                        if (img != null) DataUrlImage(img, p.name, Modifier.padding(end = 8.dp).size(44.dp))
+                        Text(title, Modifier.weight(1f))
+                        OverflowMenu(actions(p))
                     }
                 }
             }
         }
         item(span = { GridItemSpan(maxLineSpan) }) {
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                OutlinedButton(onClick = { backup.launch("cadangan-caption.json") }) { Text("Cadangkan data") }
-                OutlinedButton(onClick = { restore.launch(arrayOf("*/*")) }) { Text("Pulihkan") }
+                OutlinedButton(onClick = { backup.launch("cadangan-caption.json") }) { IconLabel(R.drawable.ic_download, "Cadangkan") }
+                OutlinedButton(onClick = { restore.launch(arrayOf("*/*")) }) { IconLabel(R.drawable.ic_upload, "Pulihkan") }
             }
         }
     }

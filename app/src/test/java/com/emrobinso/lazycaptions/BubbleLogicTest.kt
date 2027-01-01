@@ -25,4 +25,25 @@ class BubbleLogicTest {
         assertEquals("lama\n\nbaru", appendText("lama\n", "baru"))
         assertEquals("lama", appendText("lama", "  "))
     }
+
+    @Test fun themeChoiceOverridesSystem() {
+        assertEquals(true, isDark(ThemeMode.SYSTEM, true))
+        assertEquals(false, isDark(ThemeMode.LIGHT, true))
+        assertEquals(true, isDark(ThemeMode.DARK, false))
+    }
+
+    @Test fun panelStaysOnScreen() {
+        assertEquals(Box4(0, 0, 300, 400), clampBox(Box4(-50, -9, 100, 100), 1000, 2000, 300, 400))
+        assertEquals(Box4(0, 1000, 1000, 1000), clampBox(Box4(900, 1900, 5000, 1000), 1000, 2000, 300, 400))
+    }
+
+    @Test fun blankKeepsDraft() {
+        assertEquals("lama", nextDraft("lama", "  "))
+        assertEquals("baru", nextDraft("lama", "baru"))
+    }
+
+    @Test fun undoOnlyWhenUnchanged() {
+        assertEquals("a", undoValue("a\n\nb", "a", "a\n\nb"))
+        assertEquals(null, undoValue("diubah", "a", "a\n\nb"))
+    }
 }

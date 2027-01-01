@@ -8,12 +8,14 @@ import android.graphics.Paint
 import android.graphics.Rect
 import android.view.MotionEvent
 import android.view.View
+import com.emrobinso.lazycaptions.R
+import com.emrobinso.lazycaptions.core.BUBBLE_COLOR
 import com.emrobinso.lazycaptions.core.HOLD_AREA_MS
 import com.emrobinso.lazycaptions.core.Hold
 
-/** Lingkaran 56dp dengan cincin kemajuan saat ditahan. */
+/** Lingkaran berikon dengan cincin kemajuan saat ditahan. */
 @SuppressLint("ViewConstructor")
-class BubbleView(context: Context) : View(context) {
+class BubbleView(context: Context, private val diameter: Int) : View(context) {
     private val dp = resources.displayMetrics.density
     private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
     var stage = Hold.TAP
@@ -21,26 +23,29 @@ class BubbleView(context: Context) : View(context) {
 
     override fun onDraw(canvas: Canvas) {
         val c = width / 2f
+        val radius = diameter * dp / 2
         paint.style = Paint.Style.FILL
-        paint.color = 0xFFFF9100.toInt()
-        canvas.drawCircle(c, c, 28 * dp, paint)
-        paint.color = 0xFF263238.toInt()
-        paint.textSize = 22 * dp
-        paint.textAlign = Paint.Align.CENTER
-        val icon = when (stage) { Hold.TAP -> "T"; Hold.PICK -> "☝"; Hold.AREA -> "▢" }
-        canvas.drawText(icon, c, c - (paint.ascent() + paint.descent()) / 2, paint)
+        paint.color = BUBBLE_COLOR
+        canvas.drawCircle(c, c, radius, paint)
+        val res = when (stage) { Hold.TAP -> R.drawable.ic_text; Hold.PICK -> R.drawable.ic_pick; Hold.AREA -> R.drawable.ic_area }
+        context.getDrawable(res)?.mutate()?.let {
+            val half = (radius * 0.5f).toInt()
+            it.setTint(Color.WHITE)
+            it.setBounds(c.toInt() - half, c.toInt() - half, c.toInt() + half, c.toInt() + half)
+            it.draw(canvas)
+        }
         if (heldMs > 150) {
             paint.style = Paint.Style.STROKE
             paint.strokeWidth = 5 * dp
-            paint.color = when (stage) { Hold.TAP -> Color.LTGRAY; Hold.PICK -> 0xFF40C4FF.toInt(); Hold.AREA -> Color.WHITE }
-            val r = 33 * dp
+            paint.color = when (stage) { Hold.TAP -> Color.LTGRAY; Hold.PICK -> BUBBLE_COLOR; Hold.AREA -> Color.WHITE }
+            val r = radius + 5 * dp
             val sweep = 360f * (heldMs.toFloat() / HOLD_AREA_MS).coerceAtMost(1f)
             canvas.drawArc(c - r, c - r, c + r, c + r, -90f, sweep, false, paint)
         }
     }
 }
 
-/** Lapisan selayar untuk mode ketuk pilih (items tidak kosong) atau kotak area. */
+/** Lapisan selayar untuk mode ketuk pilih atau kotak area (bila onArea diisi). */
 @SuppressLint("ViewConstructor", "ClickableViewAccessibility")
 class SelectView(
     context: Context,
@@ -56,6 +61,20 @@ class SelectView(
     private var startX = 0
     private var startY = 0
 
+    fun selectAll() {
+        picked.addAll(items)
+        onPick(picked.toList())
+        invalidate()
+    }
+
+    /** Kosongkan pilihan atau kotak. */
+    fun reset() {
+        picked.clear()
+        box = null
+        onPick(emptyList())
+        invalidate()
+    }
+
     override fun onDraw(canvas: Canvas) {
         getLocationOnScreen(origin)
         canvas.drawColor(0x33000000)
@@ -65,19 +84,19 @@ class SelectView(
             items.forEach { item ->
                 if (item in picked) {
                     paint.style = Paint.Style.FILL
-                    paint.color = 0x664B53C4
+                    paint.color = 0x66E8590C
                     canvas.drawRect(item.bounds, paint)
                 }
                 paint.style = Paint.Style.STROKE
                 paint.strokeWidth = (if (item in picked) 3 else 1) * dp
-                paint.color = 0xFF40C4FF.toInt()
+                paint.color = BUBBLE_COLOR
                 canvas.drawRect(item.bounds, paint)
             }
         }
         box?.let {
             paint.style = Paint.Style.STROKE
             paint.strokeWidth = 2 * dp
-            paint.color = 0xFF40C4FF.toInt()
+            paint.color = BUBBLE_COLOR
             canvas.drawRect(it, paint)
         }
         canvas.restore()

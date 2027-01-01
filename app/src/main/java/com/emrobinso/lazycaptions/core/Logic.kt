@@ -12,7 +12,7 @@ val PRESETS = linkedMapOf(
     "oa" to ("OpenAI" to "https://api.openai.com/v1"),
     "gq" to ("Groq" to "https://api.groq.com/openai/v1"),
 )
-val STATUS = linkedMapOf("draf" to "🟡 Draf", "siap" to "🔵 Siap", "posting" to "🟢 Terposting", "arsip" to "⚫ Arsip")
+val STATUS = linkedMapOf("draf" to "Draf", "siap" to "Siap", "posting" to "Terposting", "arsip" to "Arsip")
 
 private const val EXAMPLE = "```json\n{\"captions\":[{\"teks\":\"hook + manfaat + ajakan + 1-2 emoji, tanpa hashtag\",\"tag_event\":\"#ShopeeID\",\"tag_produk\":[\"#contoh1\",\"#contoh2\"],\"sudut\":\"masalah\"}]}\n```"
 

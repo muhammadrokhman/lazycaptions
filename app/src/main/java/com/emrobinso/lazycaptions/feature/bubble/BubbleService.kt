@@ -2,8 +2,6 @@ package com.emrobinso.lazycaptions.feature.bubble
 
 import android.accessibilityservice.AccessibilityService
 import android.annotation.SuppressLint
-import android.content.ClipData
-import android.content.ClipboardManager
 import android.content.Intent
 import android.content.res.Configuration
 import android.graphics.PixelFormat
@@ -11,7 +9,6 @@ import android.graphics.Rect
 import android.os.Handler
 import android.os.Looper
 import android.os.SystemClock
-import android.view.ContextThemeWrapper
 import android.view.Gravity
 import android.view.HapticFeedbackConstants
 import android.view.KeyEvent
@@ -19,19 +16,14 @@ import android.view.MotionEvent
 import android.view.View
 import android.view.WindowManager
 import android.view.accessibility.AccessibilityEvent
-import android.widget.Button
-import android.widget.EditText
 import android.widget.FrameLayout
-import android.widget.HorizontalScrollView
-import android.widget.LinearLayout
-import android.widget.RadioButton
-import android.widget.RadioGroup
-import android.widget.TextView
+import android.widget.ScrollView
 import android.widget.Toast
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import com.emrobinso.lazycaptions.App
+import com.emrobinso.lazycaptions.R
 import com.emrobinso.lazycaptions.core.*
 import kotlin.math.hypot
 
@@ -39,13 +31,19 @@ class BubbleService : AccessibilityService() {
     companion object {
         var instance by mutableStateOf<BubbleService?>(null)
             private set
-        var offCount by mutableStateOf(0)
+        /** Naik saat bubble dinyalakan/dimatikan dari luar layar Setelan. */
+        var changes by mutableStateOf(0)
             private set
     }
 
-    private val app get() = application as App
+    internal val app get() = application as App
     private val wm get() = getSystemService(WindowManager::class.java)
-    private val ui by lazy { ContextThemeWrapper(this, android.R.style.Theme_DeviceDefault_Light) }
+
+    /** Dibuat ulang tiap dipakai agar mengikuti pilihan tema terbaru. */
+    internal fun kit(): BubbleKit {
+        val night = resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK
+        return BubbleKit(this, isDark(app.theme, night == Configuration.UI_MODE_NIGHT_YES))
+    }
     private val handler = Handler(Looper.getMainLooper())
     private val dp get() = resources.displayMetrics.density
     private fun px(v: Int) = (v * dp).toInt()
@@ -54,7 +52,10 @@ class BubbleService : AccessibilityService() {
     private var bubbleParams: WindowManager.LayoutParams? = null
     private var trash: View? = null
     private var tip: View? = null
-    private val layers = mutableListOf<View>() // menu, lapisan pilih, panel
+    private val layers = mutableListOf<View>() // menu dan lapisan pilih
+    private var panel: FloatingPanel? = null
+    private var minimized = false
+    private var banner: View? = null
     private var scrolling = false
     private var collectPending = false
     private var found = emptyList<String>()
@@ -78,6 +79,7 @@ class BubbleService : AccessibilityService() {
     private fun shutdown() {
         handler.removeCallbacksAndMessages(null)
         closeLayers()
+        hideBanner()
         removeBubble()
         if (instance === this) instance = null
     }
@@ -101,14 +103,14 @@ class BubbleService : AccessibilityService() {
     override fun onConfigurationChanged(newConfig: Configuration) {
         super.onConfigurationChanged(newConfig)
         // Panel yang sedang terbuka dibiarkan agar editan tidak hilang.
-        if (layers.isNotEmpty()) return
+        if (layers.isNotEmpty() || panel != null) return
         removeBubble()
         refresh()
     }
 
     /** Samakan tampilan bubble dengan setelan. */
     fun refresh() {
-        if (app.bubbleOn && layers.isEmpty()) {
+        if (app.bubbleOn && layers.isEmpty() && (panel == null || minimized)) {
             addBubble()
         } else if (!app.bubbleOn) {
             closeLayers()
@@ -116,7 +118,19 @@ class BubbleService : AccessibilityService() {
         }
     }
 
-    private fun toast(text: String) = Toast.makeText(this, text, Toast.LENGTH_SHORT).show()
+    /** Dipanggil tombol Quick Settings. */
+    fun externalToggle() {
+        changes++
+        refresh()
+    }
+
+    /** Terapkan ukuran baru. */
+    fun rebuildBubble() {
+        removeBubble()
+        refresh()
+    }
+
+    internal fun toast(text: String) = Toast.makeText(this, text, Toast.LENGTH_SHORT).show()
     private fun clean(items: List<ScreenText>) = items.map { if (app.maskOtp) maskSecrets(it.text) else it.text }
 
     private fun params(w: Int, h: Int, focusable: Boolean = false) = WindowManager.LayoutParams(
@@ -132,13 +146,14 @@ class BubbleService : AccessibilityService() {
     @SuppressLint("ClickableViewAccessibility")
     private fun addBubble() {
         if (bubble != null) return
-        val view = BubbleView(ui)
-        val size = px(76)
+        val diameter = listOf(44, 56, 68)[app.bubbleSize.coerceIn(0, 2)]
+        val view = BubbleView(this, diameter)
+        val size = px(diameter + 20)
         val metrics = resources.displayMetrics
         val p = params(size, size).apply {
             gravity = Gravity.TOP or Gravity.START
-            x = metrics.widthPixels - size
-            y = (metrics.heightPixels * 0.55f).toInt()
+            x = if (app.bubbleRight) metrics.widthPixels - size else 0
+            y = (metrics.heightPixels * app.bubbleY).toInt().coerceIn(0, metrics.heightPixels - size)
         }
         var downX = 0f
         var downY = 0f
@@ -170,6 +185,7 @@ class BubbleService : AccessibilityService() {
         view.setOnTouchListener { _, e ->
             when (e.actionMasked) {
                 MotionEvent.ACTION_DOWN -> {
+                    wake(view)
                     downX = e.rawX
                     downY = e.rawY
                     startX = p.x
@@ -207,17 +223,22 @@ class BubbleService : AccessibilityService() {
                     stopHold()
                     val dropped = moved && overTrash(view)
                     hideTrash()
+                    fadeLater(view)
                     when {
                         dropped -> {
                             app.bubbleOn = false
-                            offCount++
+                            changes++
+                            closeLayers()
                             removeBubble()
                             toast("Bubble dimatikan")
                         }
                         moved -> {
                             p.x = if (p.x + size / 2 < metrics.widthPixels / 2) 0 else metrics.widthPixels - size
                             wm.updateViewLayout(view, p)
+                            app.bubbleRight = p.x > 0
+                            app.bubbleY = p.y.toFloat() / metrics.heightPixels
                         }
+                        !cancelled && minimized -> restorePanel()
                         !cancelled -> when (stage) {
                             Hold.TAP -> openMenu()
                             Hold.PICK -> startPick()
@@ -226,6 +247,7 @@ class BubbleService : AccessibilityService() {
                     }
                 }
                 MotionEvent.ACTION_CANCEL -> {
+                    fadeLater(view)
                     stopHold()
                     hideTrash()
                 }
@@ -235,9 +257,25 @@ class BubbleService : AccessibilityService() {
         wm.addView(view, p)
         bubble = view
         bubbleParams = p
+        fadeLater(view)
+    }
+
+    private val fade = Runnable { bubble?.animate()?.alpha(0.4f)?.setDuration(300)?.start() }
+
+    private fun wake(view: View) {
+        handler.removeCallbacks(fade)
+        view.animate().cancel()
+        view.alpha = 1f
+    }
+
+    /** Memudar setelah 3 detik diam. */
+    private fun fadeLater(view: View) {
+        wake(view)
+        handler.postDelayed(fade, 3000)
     }
 
     private fun removeBubble() {
+        handler.removeCallbacks(fade)
         hideTrash()
         hideTip()
         bubble?.let { wm.removeView(it) }
@@ -245,17 +283,13 @@ class BubbleService : AccessibilityService() {
         bubbleParams = null
     }
 
-    private fun label(text: String, color: Int) = TextView(ui).apply {
-        this.text = text
-        textSize = 14f
-        setTextColor(-1)
-        setBackgroundColor(color)
-        setPadding(px(16), px(10), px(16), px(10))
-    }
-
     private fun showTip(text: String, bubbleY: Int) {
         hideTip()
-        val view = label(text, 0xFF263238.toInt())
+        val kit = kit()
+        val view = kit.text(text).apply {
+            background = kit.shape(kit.pal.cardHigh, 10, kit.pal.outline)
+            setPadding(px(16), px(10), px(16), px(10))
+        }
         wm.addView(
             view,
             params(-2, -2).apply {
@@ -272,9 +306,12 @@ class BubbleService : AccessibilityService() {
     }
 
     private fun showTrash() {
-        val view = label("✕", 0xFFB3261E.toInt()).apply {
-            textSize = 24f
+        val kit = kit()
+        val view = kit.column(8).apply {
             gravity = Gravity.CENTER
+            background = kit.shape(kit.pal.error, 36)
+            addView(kit.image(R.drawable.ic_close, kit.pal.onError), px(28), px(28))
+            addView(kit.text("Matikan", 11f, kit.pal.onError))
         }
         wm.addView(
             view,
@@ -301,7 +338,7 @@ class BubbleService : AccessibilityService() {
         return Rect.intersects(rect(view), rect(target))
     }
 
-    // ---- lapisan ----
+    // ---- lapisan dan panel ----
 
     private fun addLayer(view: View, p: WindowManager.LayoutParams) {
         wm.addView(view, p)
@@ -309,153 +346,164 @@ class BubbleService : AccessibilityService() {
         bubble?.visibility = View.GONE
     }
 
-    private fun closeLayers() {
+    private fun removeLayers() {
         layers.forEach { wm.removeView(it) }
         layers.clear()
         scrolling = false
         collectPending = false
         handler.removeCallbacks(collect)
         status = null
-        bubble?.visibility = View.VISIBLE
     }
 
-    private fun finish() {
-        closeLayers()
+    /** Tutup menu, lapisan pilih, dan panel. */
+    internal fun closeLayers() {
+        removeLayers()
+        panel?.hide()
+        panel = null
+        minimized = false
         found = emptyList()
+        bubble?.visibility = View.VISIBLE
+        bubble?.let { fadeLater(it) }
     }
 
-    private fun column() = LinearLayout(ui).apply {
-        orientation = LinearLayout.VERTICAL
-        setBackgroundColor(-1)
-        setPadding(px(16), px(12), px(16), px(16))
+    internal fun showPanel(kit: BubbleKit, title: String, body: View, onClose: () -> Unit) {
+        panel?.hide()
+        minimized = false
+        panel = FloatingPanel(app, wm, kit, title, body, onMinimize = { minimizePanel() }, onClose = onClose).also { it.show() }
+        bubble?.visibility = View.GONE
     }
 
-    private fun button(text: String, action: () -> Unit) = Button(ui).apply {
-        this.text = text
-        isAllCaps = false
-        setOnClickListener { action() }
+    private fun minimizePanel() {
+        // Tunda agar jendela tidak dilepas di tengah event sentuhnya sendiri.
+        handler.post {
+            panel?.hide()
+            minimized = true
+            bubble?.visibility = View.VISIBLE
+            bubble?.let { fadeLater(it) }
+        }
     }
 
-    private fun buttonRow(vararg buttons: Button) = LinearLayout(ui).apply {
-        buttons.forEach { addView(it, LinearLayout.LayoutParams(0, -2, 1f)) }
+    private fun restorePanel() {
+        minimized = false
+        panel?.show()
+        bubble?.visibility = View.GONE
+    }
+
+    internal fun showBanner(view: View) {
+        wm.addView(
+            view,
+            params(resources.displayMetrics.widthPixels - px(24), -2).apply {
+                gravity = Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL
+                y = px(72)
+            },
+        )
+        banner = view
+        handler.postDelayed(dropBanner, 6000)
+    }
+
+    private val dropBanner = Runnable { hideBanner() }
+
+    internal fun hideBanner() {
+        handler.removeCallbacks(dropBanner)
+        banner?.let { wm.removeView(it) }
+        banner = null
     }
 
     private fun openMenu() {
-        val menu = column()
-        menu.addView(TextView(ui).apply { text = "Ambil teks"; textSize = 18f })
-        menu.addView(button("Semua di layar") { closeLayers(); preview(mergeTexts(emptyList(), clean(readScreen()))) })
-        menu.addView(button("Ketuk pilih") { closeLayers(); startPick() })
-        menu.addView(button("Kotak area") { closeLayers(); startArea() })
-        menu.addView(button("Sambil gulir") { closeLayers(); startScroll() })
-        menu.addView(button("Tutup") { finish() })
-        val shade = FrameLayout(ui).apply {
+        closeLayers()
+        val kit = kit()
+        val menu = kit.column(16)
+        menu.background = kit.shape(kit.pal.bg, 20, kit.pal.outlineSoft)
+        fun item(icon: Int, title: String, note: String, action: () -> Unit) {
+            menu.addView(kit.menuItem(icon, title, note) { handler.post(action) })
+        }
+        item(R.drawable.ic_text, "Semua di layar", "Ambil semua teks yang terlihat") {
+            val items = clean(readScreen())
+            closeLayers()
+            openResult(mergeTexts(emptyList(), items).joinToString("\n"))
+        }
+        item(R.drawable.ic_pick, "Ketuk pilih", "Pilih teks satu per satu") { closeLayers(); startPick() }
+        item(R.drawable.ic_area, "Kotak area", "Seret kotak di sekitar teks") { closeLayers(); startArea() }
+        item(R.drawable.ic_scroll, "Sambil gulir", "Kumpulkan teks selagi menggulir") { closeLayers(); startScroll() }
+        item(R.drawable.ic_copy, "Salin caption dan link", "Dari caption dan racikan tersimpan") { openCopyPanel() }
+        if (app.draft.isNotBlank()) {
+            item(R.drawable.ic_history, "Draf terakhir", app.draft.lineSequence().first().take(40)) { openResult(app.draft) }
+        }
+        item(R.drawable.ic_close, "Tutup", "Kembali ke layar") { closeLayers() }
+        val shade = FrameLayout(kit.ui).apply {
             setBackgroundColor(0x73000000)
-            setOnClickListener { finish() }
+            setOnClickListener { handler.post { closeLayers() } }
             menu.isClickable = true
-            addView(menu, FrameLayout.LayoutParams(-1, -2, Gravity.BOTTOM))
+            val scroll = ScrollView(kit.ui).apply { addView(menu) }
+            addView(scroll, FrameLayout.LayoutParams(-1, -2, Gravity.BOTTOM))
         }
         addLayer(shade, params(-1, -1))
     }
 
     /** Panel kecil di bawah layar untuk mode pilih dan gulir. */
-    private fun bar(text: String, withNext: Boolean) {
-        val panel = column()
-        val info = TextView(ui).apply { this.text = text }
+    private fun bar(kit: BubbleKit, text: String, vararg extra: View) {
+        val box = kit.column(12)
+        box.background = kit.shape(kit.pal.bg, 16, kit.pal.outline)
+        val info = kit.text(text)
         status = info
-        panel.addView(info)
-        val cancel = button("Batal") { finish() }
-        panel.addView(
-            if (withNext) buttonRow(cancel, button("Lanjut") { if (found.isEmpty()) toast("Belum ada teks") else preview(found) })
-            else buttonRow(cancel),
-        )
-        addLayer(panel, params(-1, -2).apply { gravity = Gravity.BOTTOM })
+        box.addView(info)
+        var armed = false
+        val cancel = kit.button("Batal", R.drawable.ic_close) {
+            // Teks yang sudah terkumpul disimpan sebagai draf dan minta ketuk sekali lagi.
+            if (found.isNotEmpty() && !armed) {
+                armed = true
+                app.draft = found.joinToString("\n")
+                status?.text = "${found.size} teks disimpan sebagai draf. Ketuk Batal lagi untuk keluar."
+            } else {
+                handler.post { closeLayers() }
+            }
+        }
+        val next = kit.button("Lanjut", R.drawable.ic_check, filled = true) {
+            if (found.isEmpty()) toast("Belum ada teks") else handler.post { openResult(found.joinToString("\n")) }
+        }
+        box.addView(kit.row(cancel, *extra, next))
+        addLayer(box, params(-1, -2).apply { gravity = Gravity.BOTTOM })
     }
 
     private fun startPick() {
         val items = readScreen()
         if (items.isEmpty()) return toast("Tidak ada teks di layar")
         found = emptyList()
-        val select = SelectView(ui, items, onPick = {
+        val kit = kit()
+        val select = SelectView(kit.ui, items, onPick = {
             found = mergeTexts(emptyList(), clean(it))
             status?.text = "Ketuk teks yang mau diambil. Terpilih ${found.size}."
         })
         addLayer(select, params(-1, -1))
-        bar("Ketuk teks yang mau diambil. Terpilih 0.", true)
+        bar(
+            kit, "Ketuk teks yang mau diambil. Terpilih 0.",
+            kit.button("Pilih semua", R.drawable.ic_select_all) { select.selectAll() },
+            kit.button("Reset", R.drawable.ic_reset) { select.reset() },
+        )
     }
 
     private fun startArea() {
         val items = readScreen()
-        val select = SelectView(ui, items, onArea = { box ->
-            val inside = items.filter { Rect.intersects(it.bounds, box) }
-            // Tunda agar lapisan tidak dilepas di tengah event sentuhnya sendiri.
-            handler.post { preview(mergeTexts(emptyList(), clean(inside))) }
+        found = emptyList()
+        val kit = kit()
+        val select = SelectView(kit.ui, items, onArea = { box ->
+            found = mergeTexts(emptyList(), clean(items.filter { Rect.intersects(it.bounds, box) }))
+            status?.text = "${found.size} teks di dalam kotak."
         })
         addLayer(select, params(-1, -1))
-        bar("Seret untuk membuat kotak.", false)
+        bar(
+            kit, "Seret untuk membuat kotak.",
+            kit.button("Ulangi kotak", R.drawable.ic_reset) {
+                select.reset()
+                found = emptyList()
+                status?.text = "Seret untuk membuat kotak."
+            },
+        )
     }
 
     private fun startScroll() {
         found = mergeTexts(emptyList(), clean(readScreen()))
         scrolling = true
-        bar("Gulir layar. Terkumpul ${found.size} teks.", true)
-    }
-
-    /** Edit hasil, pilih file tujuan, lalu simpan. */
-    private fun preview(items: List<String>) {
-        closeLayers()
-        if (items.isEmpty()) return toast("Tidak ada teks")
-        val product = app.db.value.current
-        val files = product?.let { app.db.value.filesOf(it).keys.toList() }.orEmpty()
-        var target = if (app.file in files) app.file else "produk.md"
-
-        val panel = object : LinearLayout(ui) {
-            override fun dispatchKeyEvent(event: KeyEvent): Boolean {
-                if (event.keyCode != KeyEvent.KEYCODE_BACK) return super.dispatchKeyEvent(event)
-                if (event.action == KeyEvent.ACTION_UP) finish()
-                return true
-            }
-        }.apply {
-            orientation = LinearLayout.VERTICAL
-            setBackgroundColor(-1)
-            setPadding(px(16), px(40), px(16), px(12))
-        }
-        panel.addView(TextView(ui).apply {
-            text = if (product == null) "Belum ada produk aktif. Pilih produk di aplikasi untuk menyimpan."
-            else "${items.size} teks · simpan ke ${product.name}"
-        })
-        val group = RadioGroup(ui).apply { orientation = RadioGroup.HORIZONTAL }
-        files.forEach { name ->
-            val radio = RadioButton(ui).apply {
-                id = View.generateViewId()
-                text = name
-                setOnClickListener { target = name }
-            }
-            group.addView(radio)
-            if (name == target) group.check(radio.id)
-        }
-        panel.addView(HorizontalScrollView(ui).apply { addView(group) })
-        val edit = EditText(ui).apply {
-            setText(items.joinToString("\n"))
-            gravity = Gravity.TOP
-        }
-        panel.addView(edit, LinearLayout.LayoutParams(-1, (resources.displayMetrics.heightPixels * 0.28f).toInt()))
-        val copy = button("Salin") {
-            getSystemService(ClipboardManager::class.java)
-                .setPrimaryClip(ClipData.newPlainText("teks", edit.text.toString()))
-            toast("Teks disalin")
-        }
-        val save = button("Simpan") { save(product?.id, target, edit.text.toString()) }
-        save.isEnabled = product != null
-        panel.addView(buttonRow(button("Batal") { finish() }, copy, save))
-        addLayer(panel, params(-1, -2, focusable = true).apply { gravity = Gravity.TOP })
-    }
-
-    private fun save(pid: String?, name: String, text: String) {
-        if (text.isBlank()) return toast("Belum ada teks")
-        val product = app.db.value.products.firstOrNull { it.id == pid } ?: return toast("Produk sudah dihapus")
-        app.update { db -> db.setFile(product.id, name, appendText(db.filesOf(product)[name].orEmpty(), text)) }
-        app.revision++
-        finish()
-        toast("Ditambahkan ke $name")
+        bar(kit(), "Gulir layar. Terkumpul ${found.size} teks.")
     }
 }

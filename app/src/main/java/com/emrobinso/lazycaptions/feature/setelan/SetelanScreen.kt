@@ -7,7 +7,11 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import com.emrobinso.lazycaptions.App
+import com.emrobinso.lazycaptions.R
 import com.emrobinso.lazycaptions.MainViewModel
 import com.emrobinso.lazycaptions.core.*
 import com.emrobinso.lazycaptions.feature.bubble.BubbleSettings
@@ -31,8 +35,15 @@ fun SetelanScreen(vm: MainViewModel, db: Db) {
 
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
-            Text("Shopee Post Asisten (Lite)", style = MaterialTheme.typography.titleMedium)
+            Text(stringResource(R.string.app_name), style = MaterialTheme.typography.titleMedium)
             Text("Versi 1.1", style = MaterialTheme.typography.bodySmall)
+        }
+        val app = LocalContext.current.applicationContext as App
+        Text("Tema")
+        Segmented(ThemeMode.entries.map { it.label }, app.theme.ordinal) { app.theme = ThemeMode.entries[it] }
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text("Simpan otomatis dari chat", Modifier.weight(1f))
+            Switch(checked = db.auto, onCheckedChange = { on -> vm.update { it.copy(auto = on) } })
         }
         BubbleSettings()
         Text("Penyedia model")
@@ -40,7 +51,7 @@ fun SetelanScreen(vm: MainViewModel, db: Db) {
             PRESETS.forEach { (id, v) -> Chip(v.first, db.prov == id) { pick(id) } }
             db.custom.forEach { c ->
                 Chip(c.name, db.prov == c.id) { pick(c.id) }
-                Chip("✕ ${c.name}") {
+                AssistChip(label = { IconLabel(R.drawable.ic_close, c.name) }, onClick = {
                     confirm.value = Confirm("Hapus penyedia \"${c.name}\"?") {
                         vm.update {
                             it.copy(
@@ -49,9 +60,9 @@ fun SetelanScreen(vm: MainViewModel, db: Db) {
                             )
                         }
                     }
-                }
+                })
             }
-            Chip("＋ Custom", db.prov == "new") { pick("new") }
+            Chip("+ Custom", db.prov == "new") { pick("new") }
         }
         Field(base, "Base URL (https://.../v1)", { base = it; store() })
         Field(model, "Nama model", { model = it; store() })

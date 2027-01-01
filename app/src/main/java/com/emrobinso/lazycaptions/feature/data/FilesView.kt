@@ -12,6 +12,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import com.emrobinso.lazycaptions.MainViewModel
+import com.emrobinso.lazycaptions.R
 import com.emrobinso.lazycaptions.core.*
 
 private val BAD_CHARS = Regex("[^\\p{L}\\p{N} _.-]")
@@ -26,6 +27,7 @@ fun FilesView(vm: MainViewModel, db: Db, p: Product) {
     val confirm = remember { mutableStateOf<Confirm?>(null) }
     var newDialog by remember { mutableStateOf(false) }
     var iconDialog by remember { mutableStateOf(false) }
+    var fullEditor by remember { mutableStateOf(false) }
     fun notify(t: String) { confirm.value = Confirm(t) {} }
 
     /** Konfirmasi bila isi produk lain akan tertimpa versi global. */
@@ -48,9 +50,9 @@ fun FilesView(vm: MainViewModel, db: Db, p: Product) {
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             files.keys.forEach { f ->
-                Chip(db.iconOf(f) + " " + f + (if (db.isGlobal(f)) " 🌐" else ""), f == file) { vm.file = f }
+                Chip(db.iconOf(f) + " " + f + (if (db.isGlobal(f)) " · Global" else ""), f == file) { vm.file = f }
             }
-            Chip("＋") { newDialog = true }
+            AssistChip(onClick = { newDialog = true }, label = { IconLabel(R.drawable.ic_add, "File") })
         }
         OutlinedTextField(
             value = text,
@@ -60,9 +62,10 @@ fun FilesView(vm: MainViewModel, db: Db, p: Product) {
             modifier = Modifier.fillMaxWidth(),
         )
         FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            OutlinedButton(onClick = { importer.launch(arrayOf("text/*", "application/octet-stream")) }) { Text("Impor .md") }
-            OutlinedButton(onClick = { exporter.launch(file) }) { Text("Unduh") }
-            OutlinedButton(onClick = { iconDialog = true }) { Text("🎨 Ikon") }
+            Button(onClick = { fullEditor = true }) { IconLabel(R.drawable.ic_edit, "Layar penuh") }
+            OutlinedButton(onClick = { importer.launch(arrayOf("text/*", "application/octet-stream")) }) { IconLabel(R.drawable.ic_upload, "Impor .md") }
+            OutlinedButton(onClick = { exporter.launch(file) }) { IconLabel(R.drawable.ic_download, "Unduh") }
+            OutlinedButton(onClick = { iconDialog = true }) { IconLabel(R.drawable.ic_image, "Ikon") }
             if (file != "produk.md") {
                 OutlinedButton(onClick = {
                     confirm.value = Confirm("Hapus $file" + if (db.isGlobal(file)) " dari SEMUA produk?" else "?") {
@@ -72,8 +75,8 @@ fun FilesView(vm: MainViewModel, db: Db, p: Product) {
                         vm.attached -= file
                         vm.file = "produk.md"
                     }
-                }) { Text("🗑️ Hapus file") }
-                CheckRow("🌐 Global", db.isGlobal(file)) { on ->
+                }) { IconLabel(R.drawable.ic_delete, "Hapus file") }
+                CheckRow("Global", db.isGlobal(file)) { on ->
                     if (on) {
                         makeGlobal(file, content) {}
                     } else {
@@ -86,6 +89,18 @@ fun FilesView(vm: MainViewModel, db: Db, p: Product) {
         }
     }
 
+    if (fullEditor) {
+        // Perubahan langsung tersimpan, sama seperti kolom di layar Data.
+        FullForm(file, { fullEditor = false }, { fullEditor = false }, confirm = "Selesai") {
+            OutlinedTextField(
+                value = text,
+                onValueChange = { v -> text = v; vm.update { it.setFile(p.id, file, v) } },
+                placeholder = { Text("Isi $file") },
+                minLines = 20,
+                modifier = Modifier.fillMaxWidth(),
+            )
+        }
+    }
     if (newDialog) {
         var name by remember { mutableStateOf("") }
         var icon by remember { mutableStateOf("📄") }
@@ -109,7 +124,7 @@ fun FilesView(vm: MainViewModel, db: Db, p: Product) {
         }) {
             Field(name, "Nama file, mis. promo", { name = it })
             IconRow(icon) { icon = it }
-            CheckRow("🌐 Global (dipakai semua produk)", global) { global = it }
+            CheckRow("Global (dipakai semua produk)", global) { global = it }
         }
     }
     if (iconDialog) {

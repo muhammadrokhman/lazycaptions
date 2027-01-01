@@ -6,7 +6,9 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.style.TextOverflow
+import com.emrobinso.lazycaptions.R
 import androidx.compose.ui.unit.dp
 import com.emrobinso.lazycaptions.MainViewModel
 import com.emrobinso.lazycaptions.core.*
@@ -15,7 +17,10 @@ import com.emrobinso.lazycaptions.core.*
 private fun ProductPicker(options: Map<String, String>, selected: String, onSelect: (String) -> Unit) {
     var open by remember { mutableStateOf(false) }
     Box {
-        OutlinedButton(onClick = { open = true }, modifier = Modifier.fillMaxWidth()) { Text((options[selected] ?: "Semua produk") + " ▾") }
+        OutlinedButton(onClick = { open = true }, modifier = Modifier.fillMaxWidth()) {
+            Text(options[selected] ?: "Semua produk")
+            Icon(painterResource(R.drawable.ic_dropdown), null)
+        }
         DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
             (mapOf("" to "Semua produk") + options).forEach { (id, n) ->
                 DropdownMenuItem(text = { Text(n) }, onClick = { open = false; onSelect(id) })
@@ -27,7 +32,7 @@ private fun ProductPicker(options: Map<String, String>, selected: String, onSele
 @Composable
 fun PostingScreen(vm: MainViewModel, db: Db) {
     Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        Segmented(listOf("📝 Caption", "🔗 Link"), vm.postView) { vm.postView = it }
+        Segmented(listOf("Caption", "Link"), vm.postView, listOf(R.drawable.ic_data, R.drawable.ic_link)) { vm.postView = it }
         if (vm.postView == 0) CaptionList(vm, db) else MixList(vm, db)
     }
 }
@@ -46,16 +51,15 @@ private fun CaptionList(vm: MainViewModel, db: Db) {
         item {
             Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 ProductPicker(names, prod) { vm.capProd = it }
-                Field(query, "🔍 Cari caption", { query = it })
+                Field(query, "Cari caption", { query = it })
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     (mapOf("" to "Semua") + STATUS).forEach { (k, v) -> Chip(v, status == k) { status = k } }
                 }
-                CheckRow("Simpan otomatis dari chat", db.auto) { on -> vm.update { it.copy(auto = on) } }
                 if (list.isEmpty()) Text("Belum ada caption di sini.")
             }
         }
         items(list, key = { it.id }) { c ->
-            Card {
+            Card(onClick = { viewing = c }) {
                 Column(Modifier.fillMaxWidth().padding(10.dp)) {
                     Text(
                         listOf(STATUS[c.status].orEmpty(), names[c.pid].orEmpty(), c.sudut).filter { it.isNotEmpty() }.joinToString(" · "),
@@ -63,10 +67,7 @@ private fun CaptionList(vm: MainViewModel, db: Db) {
                     )
                     Text(c.text, maxLines = 2, overflow = TextOverflow.Ellipsis)
                     Counter(c.text)
-                    FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        CopyButton { c.text }
-                        OutlinedButton(onClick = { viewing = c }) { Text("Lihat / status") }
-                    }
+                    CopyButton { c.text }
                 }
             }
         }
@@ -91,7 +92,7 @@ private fun MixList(vm: MainViewModel, db: Db) {
                     } else {
                         editing = target.id to null
                     }
-                }) { Text("🧪 Racik baru · ${target.name}") }
+                }) { IconLabel(R.drawable.ic_mix, "Racik baru · ${target.name}") }
                 if (list.isEmpty()) Text("Belum ada racikan link.")
             }
         }
@@ -106,12 +107,12 @@ private fun MixList(vm: MainViewModel, db: Db) {
                     )
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                         CopyButton("Salin link") { db.mixText(m) }
-                        OutlinedButton(onClick = { editing = m.pid to m }) { Text("Ubah") }
+                        OutlinedButton(onClick = { editing = m.pid to m }) { IconLabel(R.drawable.ic_edit, "Ubah") }
                         OutlinedButton(onClick = {
                             confirm.value = Confirm("Hapus racikan \"${m.name}\"? Link di bank link tetap ada.") {
                                 vm.update { d -> d.copy(mixes = d.mixes.filterNot { it.id == m.id }) }
                             }
-                        }) { Text("Hapus") }
+                        }) { IconLabel(R.drawable.ic_delete, "Hapus") }
                     }
                 }
             }

@@ -11,9 +11,9 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 
-enum class Tab(val icon: String, val label: String, val title: String) {
-    PRODUK("📦", "Produk", "Produk"), DATA("📝", "Data", "Data"), CHAT("💬", "Chat", "Chat"),
-    POSTING("🗃️", "Posting", "Posting"), SETELAN("⚙️", "Setelan", "Setelan"),
+enum class Tab(val icon: Int, val label: String) {
+    PRODUK(R.drawable.ic_produk, "Produk"), DATA(R.drawable.ic_data, "Data"), CHAT(R.drawable.ic_chat, "Chat"),
+    POSTING(R.drawable.ic_posting, "Posting"), SETELAN(R.drawable.ic_setelan, "Setelan"),
 }
 
 class MainViewModel(app: Application) : AndroidViewModel(app) {
@@ -57,6 +57,13 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         attached = emptySet()
         input = ""
         go(Tab.DATA)
+    }
+
+    /** Teks dari bubble mengisi kolom pesan; tidak langsung dikirim. */
+    fun receive(text: String) {
+        input = if (input.isBlank()) text else input.trimEnd() + "\n" + text
+        chatView = 0
+        go(Tab.CHAT)
     }
 
     fun newSession() {
@@ -125,7 +132,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 if ("max_tokens" !in m && "API 400" !in m) throw e
                 Api.chat(c, ping, mapOf("max_completion_tokens" to 50))
             }
-            var msg = "✅ Terhubung (${System.currentTimeMillis() - start} ms)"
+            var msg = "Terhubung (${System.currentTimeMillis() - start} ms)"
             if (id == "new") {
                 val old = db.value.custom.firstOrNull { x -> db.value.cfgs[x.id]?.let { it.base == c.base && it.model == c.model } == true }
                 val x = old ?: CustomProvider(uid(), c.model)
@@ -142,7 +149,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
-            testResult = "❌ ${e.message}"
+            testResult = "Gagal: ${e.message}"
         } finally {
             testing = false
         }

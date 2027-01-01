@@ -1,3 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <style name="Theme.App" parent="android:Theme.Material.Light.NoActionBar" />
+    <style name="Theme.App" parent="android:Theme.Material.Light.NoActionBar">
+        <item name="android:windowBackground">@color/window_bg</item>
+        <item name="android:colorAccent">@color/accent</item>
+    </style>
+    <style name="Theme.Bubble.Light" parent="android:Theme.Material.Light.NoActionBar">
+        <item name="android:colorAccent">@color/accent</item>
+        <item name="android:colorControlActivated">@color/accent</item>
+        <item name="android:textColorHighlight">@color/highlight</item>
+    </style>
+    <style name="Theme.Bubble.Dark" parent="android:Theme.Material.NoActionBar">
+        <item name="android:colorAccent">@color/accent_dark</item>
+        <item name="android:colorControlActivated">@color/accent_dark</item>
+        <item name="android:textColorHighlight">@color/highlight</item>
+    </style>
 </resources>

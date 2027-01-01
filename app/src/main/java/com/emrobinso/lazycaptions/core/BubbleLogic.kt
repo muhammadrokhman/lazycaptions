@@ -19,6 +19,22 @@ private val SECRET_DIGITS = Regex("\\b\\d{4,8}\\b")
 
 fun maskSecrets(text: String) = if (SECRET_WORD.containsMatchIn(text)) SECRET_DIGITS.replace(text, "••••••") else text
 
+/** Posisi dan ukuran panel melayang, dalam piksel. */
+data class Box4(val x: Int, val y: Int, val w: Int, val h: Int)
+
+/** Jaga panel tetap di dalam layar dan tidak lebih kecil dari batas. */
+fun clampBox(b: Box4, screenW: Int, screenH: Int, minW: Int, minH: Int): Box4 {
+    val w = b.w.coerceIn(minOf(minW, screenW), screenW)
+    val h = b.h.coerceIn(minOf(minH, screenH), screenH)
+    return Box4(b.x.coerceIn(0, screenW - w), b.y.coerceIn(0, screenH - h), w, h)
+}
+
+/** Teks kosong tidak menghapus draf terakhir. */
+fun nextDraft(old: String, text: String) = text.ifBlank { old }
+
+/** Urungkan hanya bila isi file belum diubah lagi sejak disimpan; null = tidak aman. */
+fun undoValue(current: String?, before: String, after: String) = if (current == after) before else null
+
 fun appendText(old: String, add: String) = when {
     add.isBlank() -> old
     old.isBlank() -> add.trim()

@@ -42,4 +42,4 @@ OCR, sinkronisasi, signing rilis, menaikkan versi dan tag (tahap 04).
 - [ ] Perilaku di atas jalan di perangkat
 
 ## Disetujui
-belum
+ya (disetujui pemilik lewat chat, 2027-01-01)

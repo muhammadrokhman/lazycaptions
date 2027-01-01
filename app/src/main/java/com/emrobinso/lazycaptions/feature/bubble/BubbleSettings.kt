@@ -11,6 +11,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import com.emrobinso.lazycaptions.App
+import com.emrobinso.lazycaptions.R
+import com.emrobinso.lazycaptions.core.Segmented
 import com.emrobinso.lazycaptions.core.Confirm
 import com.emrobinso.lazycaptions.core.ConfirmHost
 
@@ -21,8 +23,9 @@ fun BubbleSettings() {
     val service = BubbleService.instance
     var on by remember(service) { mutableStateOf(app.bubbleOn) }
     var mask by remember { mutableStateOf(app.maskOtp) }
-    // Bubble bisa dimatikan dari luar layar ini (diseret ke ✕).
-    LaunchedEffect(BubbleService.offCount) { on = app.bubbleOn }
+    // Bubble bisa diubah dari luar layar ini (diseret ke tempat buang atau tombol Quick Settings).
+    LaunchedEffect(BubbleService.changes) { on = app.bubbleOn }
+    var size by remember { mutableStateOf(app.bubbleSize) }
     val confirm = remember { mutableStateOf<Confirm?>(null) }
     val openAccessibility = { context.startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)) }
 
@@ -34,8 +37,8 @@ fun BubbleSettings() {
                     openAccessibility()
                 } else {
                     confirm.value = Confirm(
-                        "Layanan \"Ambil Teks\" dapat melihat isi layar, termasuk pesan dan data pribadi. " +
-                            "Di layar berikutnya, pilih Ambil Teks lalu aktifkan.",
+                        "Layanan \"${context.getString(R.string.app_name)}\" dapat melihat isi layar, termasuk pesan dan data pribadi. " +
+                            "Di layar berikutnya, pilih ${context.getString(R.string.app_name)} lalu aktifkan.",
                         openAccessibility,
                     )
                 }
@@ -55,6 +58,12 @@ fun BubbleSettings() {
                 on = it
                 app.bubbleOn = it
                 service?.refresh()
+            }
+            Text("Ukuran bubble")
+            Segmented(listOf("Kecil", "Sedang", "Besar"), size) {
+                size = it
+                app.bubbleSize = it
+                service?.rebuildBubble()
             }
             SwitchRow("Samarkan kode OTP/PIN", "Kolom password selalu dilewati.", mask, true) {
                 mask = it

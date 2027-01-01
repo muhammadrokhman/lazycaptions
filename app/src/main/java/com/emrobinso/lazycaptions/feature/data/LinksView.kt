@@ -9,6 +9,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.emrobinso.lazycaptions.MainViewModel
+import com.emrobinso.lazycaptions.R
 import com.emrobinso.lazycaptions.Tab
 import com.emrobinso.lazycaptions.core.*
 import com.emrobinso.lazycaptions.feature.posting.MixDialog
@@ -27,8 +28,8 @@ fun LinksView(vm: MainViewModel, db: Db, p: Product) {
 
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Button(onClick = { adding = true }) { Text("＋ Tempel link") }
-            OutlinedButton(onClick = { startMix("") }) { Text("🧪 Racik link") }
+            Button(onClick = { adding = true }) { IconLabel(R.drawable.ic_add, "Tempel link") }
+            OutlinedButton(onClick = { startMix("") }) { IconLabel(R.drawable.ic_mix, "Racik link") }
         }
         Text("${list.size} link tersimpan. Link tidak dikirim ke AI.", style = MaterialTheme.typography.bodySmall)
         list.groupBy { it.shop }.forEach { (shop, group) ->
@@ -43,10 +44,12 @@ fun LinksView(vm: MainViewModel, db: Db, p: Product) {
                             Text(l.varian.ifEmpty { "Tanpa label" })
                             Text(l.url, style = MaterialTheme.typography.bodySmall)
                         }
-                        TextButton(onClick = { editing = l }) { Text("✏️") }
-                        TextButton(onClick = {
-                            confirm.value = Confirm("Hapus link ini? Link juga dikeluarkan dari racikan.") { vm.update { it.deleteLink(l.id) } }
-                        }) { Text("🗑️") }
+                        OverflowMenu(listOf(
+                            MenuAction(R.drawable.ic_edit, "Ubah") { editing = l },
+                            MenuAction(R.drawable.ic_delete, "Hapus") {
+                                confirm.value = Confirm("Hapus link ini? Link juga dikeluarkan dari racikan.") { vm.update { it.deleteLink(l.id) } }
+                            },
+                        ))
                     }
                 }
             }
@@ -59,7 +62,7 @@ fun LinksView(vm: MainViewModel, db: Db, p: Product) {
         var shop by remember { mutableStateOf(db.lastShop.ifEmpty { shops.firstOrNull().orEmpty() }) }
         var varian by remember { mutableStateOf("") }
         val parsed = parseLinks(text, list.map { it.url }.toSet())
-        FormDialog("Tempel link", { adding = false }, {
+        FullForm("Tempel link", { adding = false }, {
             if (parsed.urls.isNotEmpty()) {
                 val s = shop.trim().ifEmpty { "Tanpa toko" }
                 vm.update { d -> d.copy(links = d.links + parsed.urls.map { Link(uid(), p.id, it, s, varian.trim()) }, lastShop = s) }
