@@ -37,8 +37,8 @@ Tampilan satu palet oranye yang mendukung mode gelap, layar aplikasi lebih ringk
 OCR, sinkronisasi, signing rilis, menaikkan versi dan tag (tahap 04).
 
 ## Kriteria selesai
-- [ ] CI lulus
-- [ ] Unit test untuk logika baru (pilihan tema, jepit posisi/ukuran panel, draf, urungkan simpan)
+- [x] CI lulus
+- [x] Unit test untuk logika baru (pilihan tema, jepit posisi/ukuran panel, draf, urungkan simpan)
 - [ ] Perilaku di atas jalan di perangkat
 
 ## Disetujui

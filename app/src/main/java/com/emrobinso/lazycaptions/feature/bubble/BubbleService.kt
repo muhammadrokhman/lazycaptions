@@ -128,7 +128,10 @@ class BubbleService : AccessibilityService() {
     /** Terapkan ukuran baru. */
     fun rebuildBubble() {
         removeBubble()
-        refresh()
+        if (!app.bubbleOn) return
+        addBubble()
+        // Panel yang sedang tampil menyembunyikan bubble.
+        if (layers.isNotEmpty() || (panel != null && !minimized)) bubble?.visibility = View.GONE
     }
 
     internal fun toast(text: String) = Toast.makeText(this, text, Toast.LENGTH_SHORT).show()
