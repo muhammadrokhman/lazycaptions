@@ -14,6 +14,16 @@ android {
         versionCode = 3
         versionName = "1.2"
     }
+    // Kunci rilis hanya dari CI (GitHub Secrets); tanpa itu release tidak ditandatangani.
+    System.getenv("KEYSTORE_FILE")?.let { path ->
+        val ci = signingConfigs.create("ci") {
+            storeFile = file(path)
+            storePassword = System.getenv("KEYSTORE_PASSWORD")
+            keyAlias = System.getenv("KEY_ALIAS")
+            keyPassword = System.getenv("KEY_PASSWORD")
+        }
+        buildTypes.getByName("release").signingConfig = ci
+    }
     buildFeatures {
         compose = true
         buildConfig = true
