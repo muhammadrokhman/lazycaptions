@@ -82,6 +82,9 @@ object Codec {
         put("auto", db.auto)
         put("grid", db.grid)
         put("lastShop", db.lastShop)
+        put("folders", map(db.folders))
+        put("marks", array(db.marks) { obj("pid" to it.pid, "folder" to it.folder, "uri" to it.uri, "name" to it.name) })
+        put("draftRoot", db.draftRoot ?: JSONObject.NULL)
     }.toString()
 
     private fun merge(base: Db, j: JSONObject): Db {
@@ -131,6 +134,9 @@ object Codec {
             auto = j.optBoolean("auto", true),
             grid = j.optBoolean("grid"),
             lastShop = j.str("lastShop"),
+            folders = j.optJSONObject("folders").stringMap(),
+            marks = j.optJSONArray("marks").objects { Mark(it.str("pid"), it.str("folder"), it.str("uri"), it.str("name")) },
+            draftRoot = j.strOrNull("draftRoot"),
         )
     }
 }

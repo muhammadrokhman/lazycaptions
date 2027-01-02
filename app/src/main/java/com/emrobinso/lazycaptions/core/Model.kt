@@ -56,6 +56,10 @@ data class Db(
     val auto: Boolean = true,
     val grid: Boolean = false,
     val lastShop: String = "",
+    /** Setelan perangkat (URI lokal), tidak ikut cadangan. */
+    val folders: Map<String, String> = emptyMap(),
+    val marks: List<Mark> = emptyList(),
+    val draftRoot: String? = null,
 ) {
     val current: Product? get() = products.firstOrNull { it.id == active }
 }

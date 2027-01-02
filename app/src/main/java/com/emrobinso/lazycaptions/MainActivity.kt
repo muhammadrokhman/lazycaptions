@@ -20,6 +20,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.emrobinso.lazycaptions.feature.chat.ChatScreen
 import com.emrobinso.lazycaptions.feature.data.DataScreen
+import com.emrobinso.lazycaptions.feature.galeri.GaleriScreen
 import com.emrobinso.lazycaptions.feature.posting.PostingScreen
 import com.emrobinso.lazycaptions.feature.produk.ProdukScreen
 import com.emrobinso.lazycaptions.feature.setelan.SetelanScreen
@@ -54,7 +55,7 @@ private fun AppRoot(app: App, vm: MainViewModel = viewModel()) {
     BackHandler(enabled = vm.tab != Tab.PRODUK) { vm.go(Tab.PRODUK) }
     Scaffold(
         topBar = {
-            val suffix = db.current?.takeIf { vm.tab == Tab.DATA || vm.tab == Tab.CHAT }?.let { " · ${it.name}" }.orEmpty()
+            val suffix = db.current?.takeIf { vm.tab == Tab.DATA || vm.tab == Tab.CHAT || (vm.tab == Tab.GALERI && vm.galleryView == 0) }?.let { " · ${it.name}" }.orEmpty()
             TopAppBar(title = {
                 Text(if (vm.saveFailed) "Penyimpanan gagal, cadangkan data" else vm.tab.label + suffix, maxLines = 1)
             })
@@ -76,6 +77,7 @@ private fun AppRoot(app: App, vm: MainViewModel = viewModel()) {
                 Tab.DATA -> DataScreen(vm, db)
                 Tab.CHAT -> ChatScreen(vm, db)
                 Tab.POSTING -> PostingScreen(vm, db)
+                Tab.GALERI -> GaleriScreen(vm, db)
                 Tab.SETELAN -> SetelanScreen(vm, db)
             }
         }
