@@ -13,6 +13,11 @@ class VideoLogicTest {
         assertEquals("draft_03012027", draftName(millis, zone))
     }
 
+    @Test fun folderLabelsAreReadable() {
+        assertEquals("Internal/Movies/x", folderLabel("primary:Movies/x"))
+        assertEquals("1A2B-3C4D", folderLabel("1A2B-3C4D:"))
+    }
+
     @Test fun duplicateNamesGetSuffix() {
         assertEquals("a.mp4", uniqueName("a.mp4", emptyList()))
         assertEquals("a (3).mp4", uniqueName("a.mp4", listOf("A.mp4", "a (2).mp4")))

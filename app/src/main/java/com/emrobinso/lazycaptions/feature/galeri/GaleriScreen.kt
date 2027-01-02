@@ -28,16 +28,18 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.emrobinso.lazycaptions.MainViewModel
 import com.emrobinso.lazycaptions.R
+import com.emrobinso.lazycaptions.Tab
 import com.emrobinso.lazycaptions.core.*
 import java.time.ZoneId
 import kotlinx.coroutines.CancellationException
 
 private const val RW = Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION
-private const val DRAFT_ROOT_ID = "primary:shopeevideo"
 
-private fun Context.keep(uri: Uri) = contentResolver.takePersistableUriPermission(uri, RW)
+internal fun Context.keep(uri: Uri) = contentResolver.takePersistableUriPermission(uri, RW)
 
-private fun Context.canWrite(uri: String) =
+internal fun treeId(uri: String): String = DocumentsContract.getTreeDocumentId(Uri.parse(uri))
+
+internal fun Context.canWrite(uri: String) =
     contentResolver.persistedUriPermissions.any { it.uri.toString() == uri && it.isWritePermission }
 
 @Composable
@@ -160,42 +162,31 @@ private fun CoverImage(uri: Uri, modifier: Modifier) {
 private fun ColumnScope.Plan(vm: MainViewModel, db: Db, onPlay: (String, String) -> Unit) {
     val context = LocalContext.current
     val confirm = remember { mutableStateOf<Confirm?>(null) }
-    fun notify(t: String) { confirm.value = Confirm(t) {} }
 
-    fun ask(root: String) {
-        val target = draftName(System.currentTimeMillis(), ZoneId.systemDefault())
-        confirm.value = Confirm("Pindahkan ${db.marks.size} video ke shopeevideo/$target?") { vm.move(root, target) }
-    }
-    val rootPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri ->
-        if (uri != null) {
-            if (!DocumentsContract.getTreeDocumentId(uri).equals(DRAFT_ROOT_ID, true)) {
-                notify("Pilih folder shopeevideo di penyimpanan internal (buat bila belum ada).")
-            } else {
-                try {
-                    context.keep(uri)
-                    vm.update { it.copy(draftRoot = uri.toString()) }
-                    ask(uri.toString())
-                } catch (e: SecurityException) {
-                    notify("Akses folder ditolak.")
-                }
-            }
-        }
-    }
-
+    val root = db.draftRoot
     val progress = vm.moving
-    Button(
-        enabled = db.marks.isNotEmpty() && progress == null,
-        onClick = {
-            val root = db.draftRoot
-            if (root != null && context.canWrite(root)) {
-                ask(root)
-            } else {
-                rootPicker.launch(DocumentsContract.buildDocumentUri("com.android.externalstorage.documents", DRAFT_ROOT_ID))
-            }
-        },
-        modifier = Modifier.fillMaxWidth(),
-    ) { Text(progress ?: "Pindahkan (${db.marks.size})") }
-    vm.moveResult?.let { Text(it, style = MaterialTheme.typography.bodySmall) }
+    Text(
+        if (root == null) "Folder output belum diatur." else "Output: ${folderLabel(treeId(root))}",
+        style = MaterialTheme.typography.bodySmall,
+    )
+    if (root == null || !context.canWrite(root)) {
+        OutlinedButton(onClick = { vm.go(Tab.SETELAN) }, modifier = Modifier.fillMaxWidth()) { Text("Atur folder output di Setelan") }
+    } else {
+        Button(
+            enabled = db.marks.isNotEmpty() && progress == null,
+            onClick = {
+                val target = draftName(System.currentTimeMillis(), ZoneId.systemDefault())
+                confirm.value = Confirm("Pindahkan ${db.marks.size} video ke ${folderLabel(treeId(root))}/$target?") {
+                    vm.move(root, target)
+                }
+            },
+            modifier = Modifier.fillMaxWidth(),
+        ) { Text(progress ?: "Pindahkan (${db.marks.size})") }
+    }
+    vm.moveResult?.let { result ->
+        Text(result, style = MaterialTheme.typography.bodySmall, maxLines = 8, overflow = TextOverflow.Ellipsis)
+        CopyButton("Salin pesan") { result }
+    }
     if (db.marks.isEmpty()) {
         Message("Belum ada video yang ditandai.")
     } else {

@@ -15,7 +15,8 @@ Memilih video lokal, menontonnya di aplikasi, menandai, lalu memindahkan yang di
 - Tombol "Tandai" pada item memasukkannya ke Plan; ketuk lagi untuk membatalkan.
 - Plan menampilkan video bertanda dari semua produk beserta nama produknya, bisa diputar atau dikeluarkan.
 - Tombol "Pindahkan" meminta konfirmasi (jumlah video dan folder tujuan).
-- Tujuan: `shopeevideo/draft_{ddmmyyyy}` di penyimpanan internal, tanggal saat dipindahkan. Akses folder `shopeevideo` diberikan sekali lewat pemilih folder.
+- Folder induk output dipilih di tab Setelan (bebas, disarankan `shopeevideo`). Video masuk ke `{folder}/draft_{ddmmyyyy}`, tanggal saat dipindahkan.
+- Pesan gagal menyebut langkah yang gagal dan bisa disalin.
 - Nama yang sudah ada di tujuan diberi akhiran, tidak ditimpa.
 - File asal dihapus hanya setelah pemindahan terbukti berhasil. Yang gagal tetap di Plan dan dilaporkan.
 

@@ -81,14 +81,22 @@ private fun Context.sizeOf(uri: Uri): Long =
         if (it.moveToFirst()) it.getLong(0) else null
     } ?: error("Video asal tidak ditemukan")
 
+/** Beri tahu di langkah mana gagalnya, beserta jenis exception. */
+private inline fun <T> step(name: String, block: () -> T): T = try {
+    block()
+} catch (e: Exception) {
+    throw java.io.IOException("gagal $name (${e.javaClass.simpleName}: ${e.message})", e)
+}
+
 /** Pindahkan satu video. File asal hanya hilang bila salinan di tujuan sudah utuh. */
 fun Context.moveVideo(mark: Mark, root: Uri, target: Uri) {
     val source = Uri.parse(mark.uri)
     val tree = Uri.parse(mark.folder)
     val targetId = DocumentsContract.getDocumentId(target)
     require(DocumentsContract.getTreeDocumentId(tree) != targetId) { "Video sudah ada di folder draft" }
-    val size = sizeOf(source)
-    val names = children(root, targetId).map { it.name }
+    require(canWrite(mark.folder)) { "Tidak ada izin tulis di folder sumber; pilih ulang lewat Ganti folder" }
+    val size = step("membaca video asal") { sizeOf(source) }
+    val names = step("membaca folder draft") { children(root, targetId).map { it.name } }
     val name = uniqueName(mark.name, names)
 
     // Pindah langsung (tanpa menyalin) bila nama tidak bentrok dan penyedia mendukung.
@@ -102,15 +110,17 @@ fun Context.moveVideo(mark: Mark, root: Uri, target: Uri) {
     }
 
     val mime = contentResolver.getType(source) ?: "video/mp4"
-    val copy = DocumentsContract.createDocument(contentResolver, target, mime, name) ?: error("File tujuan tidak bisa dibuat")
+    val copy = step("membuat file tujuan") {
+        DocumentsContract.createDocument(contentResolver, target, mime, name) ?: error("ditolak")
+    }
     var done = false
     try {
-        val input = contentResolver.openInputStream(source) ?: error("Video asal tidak bisa dibaca")
-        val copied = input.use { i ->
-            (contentResolver.openOutputStream(copy) ?: error("File tujuan tidak bisa ditulis")).use { o -> i.copyTo(o) }
+        val copied = step("menyalin") {
+            val input = contentResolver.openInputStream(source) ?: error("video asal tidak bisa dibuka")
+            input.use { i -> (contentResolver.openOutputStream(copy) ?: error("tujuan tidak bisa ditulis")).use { o -> i.copyTo(o) } }
         }
         check(size <= 0 || copied == size) { "Salinan tidak utuh" }
-        check(DocumentsContract.deleteDocument(contentResolver, source)) { "File asal tidak bisa dihapus" }
+        step("menghapus file asal") { check(DocumentsContract.deleteDocument(contentResolver, source)) { "ditolak" } }
         done = true
     } finally {
         if (!done) {

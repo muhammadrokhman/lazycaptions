@@ -1,5 +1,7 @@
 package com.emrobinso.lazycaptions.feature.setelan
 
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
@@ -19,6 +21,9 @@ import com.emrobinso.lazycaptions.R
 import com.emrobinso.lazycaptions.MainViewModel
 import com.emrobinso.lazycaptions.core.*
 import com.emrobinso.lazycaptions.feature.bubble.BubbleSettings
+import com.emrobinso.lazycaptions.feature.galeri.canWrite
+import com.emrobinso.lazycaptions.feature.galeri.keep
+import com.emrobinso.lazycaptions.feature.galeri.treeId
 
 private const val LATEST_APK_URL =
     "https://github.com/muhammadrokhman/lazycaptions/releases/latest/download/lazycaptions.apk"
@@ -60,6 +65,7 @@ fun SetelanScreen(vm: MainViewModel, db: Db) {
             Switch(checked = db.auto, onCheckedChange = { on -> vm.update { it.copy(auto = on) } })
         }
         BubbleSettings()
+        OutputFolder(vm, db)
         Text("Penyedia model")
         FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             PRESETS.forEach { (id, v) -> Chip(v.first, db.prov == id) { pick(id) } }
@@ -86,4 +92,34 @@ fun SetelanScreen(vm: MainViewModel, db: Db) {
         Text(vm.testResult)
     }
     ConfirmHost(confirm)
+}
+
+/** Folder induk tujuan Plan; draft_{ddmmyyyy} dibuat di dalamnya. */
+@Composable
+private fun OutputFolder(vm: MainViewModel, db: Db) {
+    val context = LocalContext.current
+    var error by remember { mutableStateOf("") }
+    val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri ->
+        if (uri != null) {
+            try {
+                context.keep(uri)
+                vm.update { it.copy(draftRoot = uri.toString()) }
+                error = ""
+            } catch (e: SecurityException) {
+                error = "Akses folder ditolak: ${e.message}"
+            }
+        }
+    }
+    val root = db.draftRoot
+    Text("Folder output Plan")
+    Text(
+        when {
+            root == null -> "Belum diatur."
+            context.canWrite(root) -> "${folderLabel(treeId(root))} (izin tulis aktif)"
+            else -> "${folderLabel(treeId(root))} (izin hilang, pilih ulang)"
+        },
+        style = MaterialTheme.typography.bodySmall,
+    )
+    OutlinedButton(enabled = vm.moving == null, onClick = { picker.launch(null) }) { Text("Pilih folder") }
+    if (error.isNotEmpty()) Text(error, style = MaterialTheme.typography.bodySmall)
 }
