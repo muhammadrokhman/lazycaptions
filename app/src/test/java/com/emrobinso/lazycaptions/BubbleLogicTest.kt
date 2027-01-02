@@ -46,4 +46,11 @@ class BubbleLogicTest {
         assertEquals("a", undoValue("a\n\nb", "a", "a\n\nb"))
         assertEquals(null, undoValue("diubah", "a", "a\n\nb"))
     }
+
+    @Test
+    fun transparansiPanelDibatasi() {
+        assertEquals(1f, panelAlpha(0), 0.001f)
+        assertEquals(0.5f, panelAlpha(50), 0.001f)
+        assertEquals(0.3f, panelAlpha(100), 0.001f)
+    }
 }

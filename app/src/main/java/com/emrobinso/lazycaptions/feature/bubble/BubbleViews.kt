@@ -4,6 +4,8 @@ import android.annotation.SuppressLint
 import android.content.Context
 import android.graphics.Canvas
 import android.graphics.Color
+import android.graphics.Path
+import android.graphics.drawable.AdaptiveIconDrawable
 import android.graphics.Paint
 import android.graphics.Rect
 import android.view.MotionEvent
@@ -24,15 +26,19 @@ class BubbleView(context: Context, private val diameter: Int) : View(context) {
     override fun onDraw(canvas: Canvas) {
         val c = width / 2f
         val radius = diameter * dp / 2
-        paint.style = Paint.Style.FILL
-        paint.color = BUBBLE_COLOR
-        canvas.drawCircle(c, c, radius, paint)
-        val res = when (stage) { Hold.TAP -> R.drawable.ic_text; Hold.PICK -> R.drawable.ic_pick; Hold.AREA -> R.drawable.ic_area }
-        context.getDrawable(res)?.mutate()?.let {
-            val half = (radius * 0.5f).toInt()
-            it.setTint(Color.WHITE)
-            it.setBounds(c.toInt() - half, c.toInt() - half, c.toInt() + half, c.toInt() + half)
-            it.draw(canvas)
+        if (stage == Hold.TAP) {
+            drawAppIcon(canvas, c, radius)
+        } else {
+            paint.style = Paint.Style.FILL
+            paint.color = BUBBLE_COLOR
+            canvas.drawCircle(c, c, radius, paint)
+            val res = if (stage == Hold.PICK) R.drawable.ic_pick else R.drawable.ic_area
+            context.getDrawable(res)?.mutate()?.let {
+                val half = (radius * 0.5f).toInt()
+                it.setTint(Color.WHITE)
+                it.setBounds(c.toInt() - half, c.toInt() - half, c.toInt() + half, c.toInt() + half)
+                it.draw(canvas)
+            }
         }
         if (heldMs > 150) {
             paint.style = Paint.Style.STROKE
@@ -42,6 +48,23 @@ class BubbleView(context: Context, private val diameter: Int) : View(context) {
             val sweep = 360f * (heldMs.toFloat() / HOLD_AREA_MS).coerceAtMost(1f)
             canvas.drawArc(c - r, c - r, c + r, c + r, -90f, sweep, false, paint)
         }
+    }
+
+    private val appIcon = context.getDrawable(R.mipmap.ic_launcher) as? AdaptiveIconDrawable
+    private val clip = Path()
+
+    /** Ikon aplikasi dalam lingkaran. Lapisan ikon adaptif 108dp, bagian terlihat 72dp. */
+    private fun drawAppIcon(canvas: Canvas, c: Float, radius: Float) {
+        clip.reset()
+        clip.addCircle(c, c, radius, Path.Direction.CW)
+        canvas.save()
+        canvas.clipPath(clip)
+        val half = (radius * 1.5f).toInt()
+        listOfNotNull(appIcon?.background, appIcon?.foreground).forEach {
+            it.setBounds(c.toInt() - half, c.toInt() - half, c.toInt() + half, c.toInt() + half)
+            it.draw(canvas)
+        }
+        canvas.restore()
     }
 }
 

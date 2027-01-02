@@ -1,5 +1,6 @@
 package com.emrobinso.lazycaptions.feature.setelan
 
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -8,13 +9,19 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalUriHandler
+import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.emrobinso.lazycaptions.App
+import com.emrobinso.lazycaptions.BuildConfig
 import com.emrobinso.lazycaptions.R
 import com.emrobinso.lazycaptions.MainViewModel
 import com.emrobinso.lazycaptions.core.*
 import com.emrobinso.lazycaptions.feature.bubble.BubbleSettings
+
+private const val LATEST_APK_URL =
+    "https://github.com/muhammadrokhman/lazycaptions/releases/latest/download/lazycaptions.apk"
 
 @Composable
 fun SetelanScreen(vm: MainViewModel, db: Db) {
@@ -36,7 +43,14 @@ fun SetelanScreen(vm: MainViewModel, db: Db) {
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
             Text(stringResource(R.string.app_name), style = MaterialTheme.typography.titleMedium)
-            Text("Versi 1.1", style = MaterialTheme.typography.bodySmall)
+            val uri = LocalUriHandler.current
+            Text(
+                "Versi ${BuildConfig.VERSION_NAME}",
+                Modifier.clickable(onClickLabel = "Unduh APK rilis terbaru") { uri.openUri(LATEST_APK_URL) }.padding(8.dp),
+                color = MaterialTheme.colorScheme.primary,
+                style = MaterialTheme.typography.bodySmall,
+                textDecoration = TextDecoration.Underline,
+            )
         }
         val app = LocalContext.current.applicationContext as App
         Text("Tema")

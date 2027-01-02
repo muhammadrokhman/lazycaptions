@@ -125,6 +125,10 @@ class BubbleService : AccessibilityService() {
         refresh()
     }
 
+    fun applyPanelAlpha() {
+        panel?.applyAlpha()
+    }
+
     /** Terapkan ukuran baru. */
     fun rebuildBubble() {
         removeBubble()

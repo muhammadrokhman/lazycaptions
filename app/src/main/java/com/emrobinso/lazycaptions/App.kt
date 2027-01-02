@@ -63,6 +63,10 @@ class App : Application() {
     var bubbleY: Float
         get() = prefs.getFloat("y", 0.55f)
         set(v) = prefs.edit().putFloat("y", v).apply()
+    /** Transparansi panel melayang dalam persen; 0 = pekat. */
+    var panelTransparency: Int
+        get() = prefs.getInt("transparency", 0).coerceIn(0, MAX_TRANSPARENCY)
+        set(v) = prefs.edit().putInt("transparency", v.coerceIn(0, MAX_TRANSPARENCY)).apply()
     var panelBox: Box4?
         get() = prefs.getString("panel", null)?.split(",")?.mapNotNull { it.toIntOrNull() }
             ?.takeIf { it.size == 4 }?.let { Box4(it[0], it[1], it[2], it[3]) }

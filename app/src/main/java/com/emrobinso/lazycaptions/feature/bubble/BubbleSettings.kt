@@ -15,6 +15,8 @@ import com.emrobinso.lazycaptions.R
 import com.emrobinso.lazycaptions.core.Segmented
 import com.emrobinso.lazycaptions.core.Confirm
 import com.emrobinso.lazycaptions.core.ConfirmHost
+import com.emrobinso.lazycaptions.core.MAX_TRANSPARENCY
+import kotlin.math.roundToInt
 
 @Composable
 fun BubbleSettings() {
@@ -26,6 +28,7 @@ fun BubbleSettings() {
     // Bubble bisa diubah dari luar layar ini (diseret ke tempat buang atau tombol Quick Settings).
     LaunchedEffect(BubbleService.changes) { on = app.bubbleOn }
     var size by remember { mutableStateOf(app.bubbleSize) }
+    var transparency by remember { mutableStateOf(app.panelTransparency) }
     val confirm = remember { mutableStateOf<Confirm?>(null) }
     val openAccessibility = { context.startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)) }
 
@@ -65,6 +68,16 @@ fun BubbleSettings() {
                 app.bubbleSize = it
                 service?.rebuildBubble()
             }
+            Text("Transparansi panel melayang: $transparency%")
+            Slider(
+                value = transparency.toFloat(),
+                onValueChange = {
+                    transparency = it.roundToInt()
+                    app.panelTransparency = transparency
+                    service?.applyPanelAlpha()
+                },
+                valueRange = 0f..MAX_TRANSPARENCY.toFloat(),
+            )
             SwitchRow("Samarkan kode OTP/PIN", "Kolom password selalu dilewati.", mask, true) {
                 mask = it
                 app.maskOtp = it

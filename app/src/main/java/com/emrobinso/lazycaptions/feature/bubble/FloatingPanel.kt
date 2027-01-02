@@ -12,6 +12,7 @@ import com.emrobinso.lazycaptions.App
 import com.emrobinso.lazycaptions.R
 import com.emrobinso.lazycaptions.core.Box4
 import com.emrobinso.lazycaptions.core.clampBox
+import com.emrobinso.lazycaptions.core.panelAlpha
 
 /** Jendela melayang: digeser dari judul, diubah ukuran dari sudut, bisa dikecilkan. */
 @SuppressLint("ViewConstructor", "ClickableViewAccessibility")
@@ -42,6 +43,7 @@ class FloatingPanel(
         gravity = Gravity.TOP or Gravity.START
         x = box.x
         y = box.y
+        alpha = panelAlpha(app.panelTransparency)
     }
 
     private val root = object : LinearLayout(kit.ui) {
@@ -100,6 +102,12 @@ class FloatingPanel(
             }
             true
         }
+    }
+
+    /** Terapkan setelan transparansi terbaru. */
+    fun applyAlpha() {
+        params.alpha = panelAlpha(app.panelTransparency)
+        if (shown) wm.updateViewLayout(root, params)
     }
 
     fun show() {

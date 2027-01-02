@@ -40,3 +40,8 @@ fun appendText(old: String, add: String) = when {
     old.isBlank() -> add.trim()
     else -> old.trimEnd() + "\n\n" + add.trim()
 }
+
+/** Dibatasi agar panel tetap terlihat. */
+const val MAX_TRANSPARENCY = 70
+
+fun panelAlpha(transparency: Int) = 1f - transparency.coerceIn(0, MAX_TRANSPARENCY) / 100f

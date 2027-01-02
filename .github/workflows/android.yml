@@ -1,8 +1,12 @@
 name: Android
 on: [push, pull_request]
+permissions:
+  contents: read
 jobs:
   build:
     runs-on: ubuntu-latest
+    permissions:
+      contents: write
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-java@v4
@@ -14,3 +18,10 @@ jobs:
           name: lazycaptions-debug
           path: app/build/outputs/apk/debug/*.apk
           if-no-files-found: error
+      - name: Terbitkan rilis
+        if: startsWith(github.ref, 'refs/tags/v')
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cp app/build/outputs/apk/debug/*.apk lazycaptions.apk
+          gh release create "$GITHUB_REF_NAME" lazycaptions.apk --title "$GITHUB_REF_NAME" --notes "APK debug lazycaptions $GITHUB_REF_NAME" --latest
