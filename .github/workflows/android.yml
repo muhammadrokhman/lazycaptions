@@ -24,4 +24,8 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           cp app/build/outputs/apk/debug/*.apk lazycaptions.apk
-          gh release create "$GITHUB_REF_NAME" lazycaptions.apk --title "$GITHUB_REF_NAME" --notes "APK debug lazycaptions $GITHUB_REF_NAME" --latest
+          if gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1; then
+            gh release upload "$GITHUB_REF_NAME" lazycaptions.apk --clobber
+          else
+            gh release create "$GITHUB_REF_NAME" lazycaptions.apk --title "$GITHUB_REF_NAME" --notes "APK debug lazycaptions $GITHUB_REF_NAME" --latest
+          fi
